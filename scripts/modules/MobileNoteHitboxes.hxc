@@ -1,0 +1,322 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.Preferences;
+import flixel.FlxG;
+import flixel.FlxSprite;
+
+/**
+ * Vanilla-sized touch boxes for the mod's arrows on mobile.
+ *
+ * With the "Arrows" touch scheme the engine puts one invisible note-shaped
+ * button (a FunkinHint) on each player receptor. Every frame FunkinHint.update()
+ * builds that button's touch area from the receptor it follows:
+ *
+ *   setSize(target.width * 1.35, target.height * 8);
+ *   setPosition(target.x - target.width * 0.175, target.y - 220);
+ *
+ * so the box is measured from the receptor sprite itself. The mod's arrow art
+ * is drawn in tighter frames than the base game's (about 133-138 px wide
+ * against 232-238 px), so the engine hands the touch handler a much smaller box
+ * than a normal song does, and taps that land beside the arrow miss.
+ *
+ * This module does not redo that math. The hint already carries the base game's
+ * strumline atlas (the engine loads it in createHintTransparentNote), so its
+ * frame is exactly the vanilla arrow the box must match. For each player arrow
+ * the module makes one hidden stand-in sprite, sized like the vanilla receptor
+ * (the vanilla frame at the same drawn scale as the mod's arrow), and points
+ * the hint at it. FunkinHint.update() then computes the ordinary vanilla box
+ * around that stand-in, and the module only keeps the stand-in on top of the
+ * arrow. Because the engine writes the size and position every frame, the box
+ * survives press and confirm animations and any engine-side resize.
+ *
+ * The module only runs on mobile builds with the "Arrows" scheme and the
+ * Bumfuzzle note style; other schemes (lanes, thumbs, DPad) never attach a hint
+ * to a receptor, and keyboard or controller input brings back the desktop
+ * layout, so both are left alone.
+ */
+class MobileNoteHitboxes extends Module
+{
+  /** The base game's strumline scale, from data/notestyles/funkin.json. */
+  static var VANILLA_STRUMLINE_SCALE:Float = 0.7;
+
+  /** The only mobile scheme that makes a hint follow a receptor. */
+  static var ARROWS_SCHEME:String = "Arrows";
+
+  /**
+   * One hidden stand-in per player arrow, in hint order.
+   *
+   * The size is fixed for the whole session: the base game's strumline frames
+   * do not change, and reading them once keeps the box stable while the arrow
+   * plays its press and confirm frames.
+   */
+  var standIns:Array<Dynamic> = [null, null, null, null];
+
+  // Whether the boxes currently come from a stand-in, so they can be released.
+  var applied:Bool = false;
+
+  // The mobile controls handler is resolved once instead of on every frame.
+  var controlsHandler:Class<Dynamic> = null;
+  var controlsResolved:Bool = false;
+
+  // isModSong() runs every frame; the chart check is cached per play state.
+  var modState:Dynamic = null;
+  var modSong:Bool = false;
+
+  public function new()
+  {
+    super("MobileNoteHitboxes", 5);
+  }
+
+  override function onStateChangeBegin(event)
+  {
+    super.onStateChangeBegin(event);
+    applied = false;
+    modState = null;
+    modSong = false;
+  }
+
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    var state:PlayState = PlayState.instance;
+
+    if (state == null || !isMobileArrows() || !isModSong(state))
+    {
+      if (applied) release();
+      return;
+    }
+
+    apply(state);
+  }
+
+  /**
+   * Whether the mobile "Arrows" scheme owns the touch boxes.
+   *
+   * `Preferences.controlsScheme` only exists on mobile builds, so reading it
+   * inside a try also detects the mobile build. A connected keyboard or
+   * controller puts the engine back on the desktop layout (normal receptors in
+   * the middle), and then the boxes here must not be applied at all.
+   */
+  function isMobileArrows():Bool
+  {
+    var scheme:Dynamic = null;
+    try { scheme = Preferences.controlsScheme; } catch (e:Dynamic) { return false; }
+    if (scheme != ARROWS_SCHEME) return false;
+
+    return !hasExternalInput();
+  }
+
+  function hasExternalInput():Bool
+  {
+    var external:Bool = false;
+    try { external = FlxG.gamepads.numActiveGamepads > 0; } catch (e:Dynamic) {}
+
+    if (!controlsResolved)
+    {
+      controlsResolved = true;
+      try { controlsHandler = Type.resolveClass("funkin.mobile.input.ControlsHandler"); }
+      catch (e:Dynamic) {}
+    }
+
+    if (controlsHandler != null)
+    {
+      try
+      {
+        var value:Dynamic = Reflect.field(controlsHandler, "hasExternalInputDevice");
+        if (value == null) value = Reflect.getProperty(controlsHandler, "hasExternalInputDevice");
+        if (value != null) external = external || value;
+      }
+      catch (e:Dynamic) {}
+    }
+
+    return external;
+  }
+
+  /** `PlayState.noteStyle` is private in this engine build. */
+  function isModSong(state:PlayState):Bool
+  {
+    if (state == modState) return modSong;
+
+    modState = state;
+    modSong = modSongOf(state);
+    return modSong;
+  }
+
+  function modSongOf(state:PlayState):Bool
+  {
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var styleId:Dynamic = null;
+    try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+    if (styleId == "bumfuzzle") return true;
+
+    // Fall back to the loaded note style, in case the chart does not carry the id.
+    var style:Dynamic = null;
+    try { style = Reflect.field(state, "noteStyle"); } catch (e:Dynamic) {}
+    if (style == null) return false;
+
+    var loadedId:Dynamic = null;
+    try { loadedId = Reflect.field(style, "id"); } catch (e:Dynamic) {}
+    return loadedId == "bumfuzzle";
+  }
+
+  function apply(state:PlayState):Void
+  {
+    var hitbox:Dynamic = null;
+    try { hitbox = state.hitbox; } catch (e:Dynamic) {}
+    if (hitbox == null) return;
+
+    var hints:Array<Dynamic> = null;
+    try { hints = hitbox.members; } catch (e:Dynamic) {}
+    if (hints == null || hints.length == 0) return;
+
+    var player:Dynamic = null;
+    try { player = state.playerStrumline; } catch (e:Dynamic) {}
+    if (player == null) return;
+
+    // In "Arrows" mode the four hints are created in receptor order, so the
+    // index is the slot even if a direction lookup ever fails.
+    var strums:Array<Dynamic> = null;
+    try { strums = player.strumlineNotes.members; } catch (e:Dynamic) {}
+
+    var count:Int = hints.length;
+    if (count > 4) count = 4;
+
+    var any:Bool = false;
+
+    for (i in 0...count)
+    {
+      var hint:Dynamic = hints[i];
+      if (hint == null) continue;
+
+      // The engine followed the receptor of this hint's own direction, so the
+      // stand-in must sit on that same receptor.
+      var strum:Dynamic = null;
+      var direction:Dynamic = null;
+      try { direction = Reflect.field(hint, "noteDirection"); } catch (e:Dynamic) {}
+      if (direction != null) { try { strum = player.getByDirection(direction); } catch (e:Dynamic) {} }
+
+      if (strum == null && strums != null && i < strums.length) strum = strums[i];
+
+      if (strum == null) continue;
+
+      var standIn:Dynamic = standInFor(hint, strum, i);
+      if (standIn == null) continue;
+
+      var x:Float = 0;
+      var y:Float = 0;
+      try { x = strum.x; y = strum.y; } catch (e:Dynamic) { continue; }
+
+      // Keep the stand-in where the arrow is, then hand it to the hint. The
+      // engine measures and places the touch box from it on every update.
+      try { standIn.x = x; standIn.y = y; } catch (e:Dynamic) { continue; }
+      try { hint.follow(standIn); } catch (e:Dynamic) {}
+
+      any = true;
+    }
+
+    applied = any;
+  }
+
+  /**
+   * The hidden stand-in for one arrow, made on first use.
+   *
+   * Its width and height are the size the base game's receptor has there, which
+   * is what FunkinHint.update() expects to measure the touch box from. The
+   * vanilla frame is taken from the hint (it plays the base game's strumline
+   * atlas) and scaled by how much the mod's receptor is drawn up or down, so a
+   * build that also scales the arrows for mobile gets a box that grows with
+   * them.
+   */
+  function standInFor(hint:Dynamic, strum:Dynamic, index:Int):Dynamic
+  {
+    var standIn:Dynamic = standIns[index];
+    if (standIn != null) return standIn;
+
+    var frameWidth:Float = 0;
+    var frameHeight:Float = 0;
+    try
+    {
+      frameWidth = hint.frameWidth;
+      frameHeight = hint.frameHeight;
+    }
+    catch (e:Dynamic) { return null; }
+
+    if (frameWidth <= 0 || frameHeight <= 0) return null;
+
+    var drawnScale:Float = VANILLA_STRUMLINE_SCALE;
+    var receptorWidth:Float = 0;
+    var receptorFrameWidth:Float = 0;
+    try
+    {
+      receptorWidth = strum.width;
+      receptorFrameWidth = strum.frameWidth;
+    }
+    catch (e:Dynamic) {}
+
+    if (receptorWidth > 0 && receptorFrameWidth > 0)
+    {
+      var measured:Float = receptorWidth / receptorFrameWidth;
+      if (measured > 0.1 && measured < 10) drawnScale = measured;
+    }
+
+    var width:Float = frameWidth * drawnScale;
+    var height:Float = frameHeight * drawnScale;
+
+    try
+    {
+      standIn = new FlxSprite(0, 0);
+      standIn.setSize(width, height);
+      standIn.visible = false;
+    }
+    catch (e:Dynamic) { return null; }
+
+    standIns[index] = standIn;
+    return standIn;
+  }
+
+  /** Hands the hints back to the receptors, so the engine follows them again. */
+  function release():Void
+  {
+    applied = false;
+
+    var state:PlayState = PlayState.instance;
+    if (state == null) return;
+
+    var hitbox:Dynamic = null;
+    try { hitbox = state.hitbox; } catch (e:Dynamic) {}
+    if (hitbox == null) return;
+
+    var hints:Array<Dynamic> = null;
+    try { hints = hitbox.members; } catch (e:Dynamic) {}
+    if (hints == null) return;
+
+    var player:Dynamic = null;
+    try { player = state.playerStrumline; } catch (e:Dynamic) {}
+    if (player == null) return;
+
+    for (i in 0...hints.length)
+    {
+      if (i >= 4) break;
+
+      var hint:Dynamic = hints[i];
+      if (hint == null) continue;
+
+      var standIn:Dynamic = standIns[i];
+      if (standIn == null) continue;
+
+      var isOurs:Bool = false;
+      try { isOurs = Reflect.field(hint, "followTarget") == standIn; } catch (e:Dynamic) {}
+      if (!isOurs) continue;
+
+      var strum:Dynamic = null;
+      try { strum = player.strumlineNotes.members[i]; } catch (e:Dynamic) {}
+      if (strum == null) continue;
+
+      try { hint.follow(strum); } catch (e:Dynamic) {}
+    }
+  }
+}

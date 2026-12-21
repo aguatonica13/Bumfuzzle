@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="girlber.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="Gfleft0000" x="10" y="10" width="349" height="328"/>
+	<SubTexture name="Gfleft0001" x="369" y="10" width="349" height="328"/>
+	<SubTexture name="Gfleft0002" x="728" y="10" width="349" height="328"/>
+	<SubTexture name="Gfleft0003" x="1087" y="10" width="349" height="328"/>
+	<SubTexture name="Gfleft0004" x="1446" y="10" width="349" height="328"/>
+	<SubTexture name="Gfleft0005" x="10" y="348" width="349" height="328"/>
+	<SubTexture name="Gfright0000" x="369" y="348" width="336" height="330"/>
+	<SubTexture name="Gfright0001" x="715" y="348" width="336" height="330"/>
+	<SubTexture name="Gfright0002" x="1061" y="348" width="336" height="330"/>
+	<SubTexture name="Gfright0003" x="1407" y="348" width="336" height="330"/>
+	<SubTexture name="Gfright0004" x="10" y="688" width="336" height="330"/>
+	<SubTexture name="Gfright0005" x="356" y="688" width="336" height="330"/>
+</TextureAtlas>

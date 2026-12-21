@@ -1,0 +1,294 @@
+{
+  "version": "1.1.0",
+  "name": "Bumfuzzle",
+  "author": "Critterpedia",
+  "fallback": null,
+  "assets": {
+    "note": {
+      "assetPath": "shared:Bumfuzzle",
+      "scale": 0.7,
+      "offsets": [
+        0,
+        0
+      ],
+      "data": {
+        "left": {
+          "prefix": "purple"
+        },
+        "down": {
+          "prefix": "blue"
+        },
+        "up": {
+          "prefix": "green"
+        },
+        "right": {
+          "prefix": "red"
+        }
+      }
+    },
+    "noteStrumline": {
+      "assetPath": "shared:Bumfuzzle",
+      "scale": 0.7,
+      "offsets": [
+        30,
+        30
+      ],
+      "data": {
+        "leftStatic": {
+          "prefix": "arrowLEFT"
+        },
+        "leftPress": {
+          "prefix": "left press"
+        },
+        "leftConfirm": {
+          "prefix": "left confirm"
+        },
+        "leftConfirmHold": {
+          "prefix": "left confirm"
+        },
+        "downStatic": {
+          "prefix": "arrowDOWN"
+        },
+        "downPress": {
+          "prefix": "down press"
+        },
+        "downConfirm": {
+          "prefix": "down confirm"
+        },
+        "downConfirmHold": {
+          "prefix": "down confirm"
+        },
+        "upStatic": {
+          "prefix": "arrowUP"
+        },
+        "upPress": {
+          "prefix": "up press"
+        },
+        "upConfirm": {
+          "prefix": "up confirm"
+        },
+        "upConfirmHold": {
+          "prefix": "up confirm"
+        },
+        "rightStatic": {
+          "prefix": "arrowRIGHT"
+        },
+        "rightPress": {
+          "prefix": "right press"
+        },
+        "rightConfirm": {
+          "prefix": "right confirm"
+        },
+        "rightConfirmHold": {
+          "prefix": "right confirm"
+        }
+      }
+    },
+    "holdNote": {
+      "assetPath": "NOTE_hold_assets_bumfuzzle",
+      "scale": 0.7,
+      "data": {}
+    },
+    "noteSplash": {
+      "assetPath": "shared:noteSplashes",
+      "alpha": 0.8,
+      "offsets": [
+        25,
+        -5
+      ],
+      "data": {
+        "enabled": true,
+        "leftSplashes": [
+          {
+            "prefix": "note impact 1 purple0"
+          },
+          {
+            "prefix": "note impact 2 purple0"
+          }
+        ],
+        "rightSplashes": [
+          {
+            "prefix": "note impact 1 red0"
+          },
+          {
+            "prefix": "note impact 2 red0"
+          }
+        ],
+        "upSplashes": [
+          {
+            "prefix": "note impact 1 green0"
+          },
+          {
+            "prefix": "note impact 2 green0"
+          }
+        ],
+        "downSplashes": [
+          {
+            "prefix": "note impact 1  blue0"
+          },
+          {
+            "prefix": "note impact 2 blue0"
+          }
+        ]
+      }
+    },
+    "holdNoteCover": {
+      "assetPath": "",
+      "offsets": [
+        0,
+        0
+      ],
+      "data": {
+        "enabled": true,
+        "left": {
+          "assetPath": "shared:holdCoverPurple",
+          "start": {
+            "prefix": "holdCoverStartPurple"
+          },
+          "hold": {
+            "prefix": "holdCoverPurple"
+          },
+          "end": {
+            "prefix": "holdCoverEndPurple"
+          }
+        },
+        "right": {
+          "assetPath": "shared:holdCoverRed",
+          "start": {
+            "prefix": "holdCoverStartRed"
+          },
+          "hold": {
+            "prefix": "holdCoverRed"
+          },
+          "end": {
+            "prefix": "holdCoverEndRed"
+          }
+        },
+        "up": {
+          "assetPath": "shared:holdCoverGreen",
+          "start": {
+            "prefix": "holdCoverStartGreen"
+          },
+          "hold": {
+            "prefix": "holdCoverGreen"
+          },
+          "end": {
+            "prefix": "holdCoverEndGreen"
+          }
+        },
+        "down": {
+          "assetPath": "shared:holdCoverBlue",
+          "start": {
+            "prefix": "holdCoverStartBlue"
+          },
+          "hold": {
+            "prefix": "holdCoverBlue"
+          },
+          "end": {
+            "prefix": "holdCoverEndBlue"
+          }
+        }
+      }
+    },
+    "countdownThree": {
+      "data": {
+        "audioPath": "Intro3"
+      },
+      "assetPath": "ui/popup/bumfuzzle/Three"
+    },
+    "countdownTwo": {
+      "data": {
+        "audioPath": "Intro2"
+      },
+      "assetPath": "ui/popup/bumfuzzle/Ready",
+      "scale": 1.0,
+      "isPixel": false
+    },
+    "countdownOne": {
+      "data": {
+        "audioPath": "Intro1"
+      },
+      "assetPath": "ui/popup/bumfuzzle/Set",
+      "scale": 1.0,
+      "isPixel": false
+    },
+    "countdownGo": {
+      "data": {
+        "audioPath": "IntroGo"
+      },
+      "assetPath": "ui/popup/bumfuzzle/Go",
+      "scale": 1.0,
+      "isPixel": false
+    },
+    "judgementSick": {
+      "assetPath": "ui/popup/bumfuzzle/sick",
+      "scale": 0.7,
+      "isPixel": false
+    },
+    "judgementGood": {
+      "assetPath": "ui/popup/bumfuzzle/good",
+      "scale": 0.7,
+      "isPixel": false
+    },
+    "judgementBad": {
+      "assetPath": "ui/popup/bumfuzzle/bad",
+      "scale": 0.7,
+      "isPixel": false
+    },
+    "judgementShit": {
+      "assetPath": "ui/popup/bumfuzzle/shit",
+      "scale": 0.7,
+      "isPixel": false
+    },
+    "comboNumber0": {
+      "assetPath": "ui/popup/bumfuzzle/Num0",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber1": {
+      "assetPath": "ui/popup/bumfuzzle/Num1",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber2": {
+      "assetPath": "ui/popup/bumfuzzle/Num2",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber3": {
+      "assetPath": "ui/popup/bumfuzzle/Num3",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber4": {
+      "assetPath": "ui/popup/bumfuzzle/Num4",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber5": {
+      "assetPath": "ui/popup/bumfuzzle/Num5",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber6": {
+      "assetPath": "ui/popup/bumfuzzle/Num6",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber7": {
+      "assetPath": "ui/popup/bumfuzzle/Num7",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber8": {
+      "assetPath": "ui/popup/bumfuzzle/Num8",
+      "isPixel": false,
+      "scale": 0.45
+    },
+    "comboNumber9": {
+      "assetPath": "ui/popup/bumfuzzle/Num9",
+      "isPixel": false,
+      "scale": 0.45
+    }
+  }
+}

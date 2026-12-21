@@ -1,0 +1,61 @@
+import funkin.modding.events.ScriptEvent.SongTimeScriptEvent;
+import funkin.play.PlayState;
+import funkin.play.stage.Stage;
+
+/**
+ * Goobin stage (bumfuzzle).
+ *
+ * Unlike the busstop stage, the original mod gives nothing here a drop shadow:
+ * the characters are drawn as-is. The peeper prop is not a Bopper in the
+ * original either: goobin.lua gives it one non-looped 'dance' animation and
+ * plays it by hand, `if curBeat % 2 == 0 then objectPlayAnimation('peeper',
+ * 'dance', true) end`. Its ownership is reproduced here so it restarts on every
+ * second beat; the other props (gloomer, snoozer, glerpbert) have their own
+ * looping 'dance' animation and loop on their own.
+ */
+class GoobinStage extends Stage
+{
+  function new()
+  {
+    super('goobin');
+  }
+
+  override function buildStage()
+  {
+    super.buildStage();
+
+    // The white stage camera (goobin.lua / Subtleflash.lua) is painted by the
+    // custom HUD module while a Bumfuzzle song runs, not here: this stage is
+    // also built outside gameplay (menus, previews), where the white camera
+    // used to leak into the surrounding screens.
+  }
+
+  override function onBeatHit(event:SongTimeScriptEvent)
+  {
+    super.onBeatHit(event);
+
+    // goobin.lua: the peeper dances on every 2nd beat only.
+    if (event.beat % 2 == 0)
+    {
+      danceNamedProp('peeper');
+    }
+  }
+
+  /**
+   * Plays the 'dance' animation on a named stage prop.
+   * The animation controller is fetched into a local first: HScript cannot chain a
+   * method call onto a property read (`prop.animation.play(...)` throws
+   * "Invalid access to field play").
+   */
+  function danceNamedProp(propName:String):Void
+  {
+    var prop:Dynamic = getNamedProp(propName);
+    if (prop == null) return;
+
+    var anim:Dynamic = null;
+    try { anim = prop.animation; } catch (e:Dynamic) { return; }
+    if (anim == null) return;
+
+    anim.play('dance', true);
+  }
+}

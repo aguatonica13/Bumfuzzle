@@ -1,0 +1,203 @@
+import Reflect;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import flixel.FlxG;
+
+/**
+ * Port of the opponent half of bumfuzzle15/scripts/customHud.lua (P-Slice).
+ *
+ * The original replaces the whole HUD and removes the opponent's side
+ * completely: `opponentStrums.visible = false` on countdown, and every
+ * opponent note gets `multAlpha = 0` as it spawns. V-Slice keeps its own HUD,
+ * so this module only does the hiding part: the opponent strumline, its notes,
+ * sustains, hold covers and splashes are never drawn.
+ *
+ * Visibility is applied to the whole strumline tree once per frame, after every
+ * update has run (`FlxG.signals.postUpdate`): notes spawn and get recycled while
+ * the song plays, and `FlxSpriteGroup.visible` only reaches the children that
+ * exist at that moment, so a one-off toggle would leave the notes that spawn
+ * later visible. Walking the tree each frame also catches the sustain trails and
+ * hold covers, which are spawned separately from the notes.
+ *
+ * Scoped to the mod's note style, like the other ported scripts.
+ */
+class BumfuzzleOpponentNotes extends Module
+{
+  var hooked:Bool = false;
+
+  // isModSong() runs every frame; the chart check is cached per play state.
+  var modState:Dynamic = null;
+  var modSong:Bool = false;
+
+  public function new()
+  {
+    super("BumfuzzleOpponentNotes", 5);
+  }
+
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+    ensureHook();
+    hideOpponent();
+  }
+
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    // Fallback in case the postUpdate signal is unavailable.
+    if (!hooked) hideOpponent();
+  }
+
+  /** Hides the note at the moment it spawns, before the next frame even runs. */
+  function onNoteIncoming(event)
+  {
+    var state = PlayState.instance;
+    if (state == null) return;
+    if (!isModSong(state)) return;
+
+    var note:Dynamic = null;
+    try { note = event.note; } catch (e:Dynamic) {}
+    if (note == null) return;
+
+    if (belongsTo(state.opponentStrumline, note)) hideNode(note);
+  }
+
+  function ensureHook():Void
+  {
+    if (hooked) return;
+
+    hooked = true;
+    try
+    {
+      var self:Dynamic = this;
+      FlxG.signals.postUpdate.add(function() { self.hideOpponent(); });
+    }
+    catch (e:Dynamic)
+    {
+      hooked = false;
+    }
+  }
+
+  function isModSong(state:PlayState):Bool
+  {
+    if (state == modState) return modSong;
+
+    modState = state;
+    modSong = modSongOf(state);
+    return modSong;
+  }
+
+  function modSongOf(state:PlayState):Bool
+  {
+    // `PlayState.noteStyle` is private in this engine build; the chart data
+    // exposes the same note style id publicly.
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var styleId:Dynamic = null;
+    try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+    return styleId == "bumfuzzle";
+  }
+
+  function hideOpponent():Void
+  {
+    var state = PlayState.instance;
+    if (state == null) return;
+    if (!isModSong(state)) return;
+
+    var strumline:Dynamic = null;
+    try { strumline = state.opponentStrumline; } catch (e:Dynamic) {}
+    if (strumline == null) return;
+
+    // Hide the known sprite groups directly. The recursive walk this used to
+    // do made one interpreted try/catch per node on every frame, which cost
+    // several milliseconds once the note pools had filled up.
+    try
+    {
+      hideGroup(Reflect.field(strumline, "strumlineNotes"));
+      hideGroup(Reflect.field(strumline, "notes"));
+      hideGroup(Reflect.field(strumline, "holdNotes"));
+      hideGroup(Reflect.field(strumline, "noteHoldCovers"));
+      hideGroup(Reflect.field(strumline, "noteSplashes"));
+      hideGroup(Reflect.field(strumline, "notesVwoosh"));
+      hideGroup(Reflect.field(strumline, "holdNotesVwoosh"));
+    }
+    catch (e:Dynamic)
+    {
+      // A group name changed in this engine build: keep the old walk as a
+      // fallback so the opponent side is still fully hidden.
+      hideTree(strumline);
+    }
+  }
+
+  /** Hides a sprite group and every sprite currently in it. */
+  function hideGroup(group:Dynamic):Void
+  {
+    if (group == null) return;
+
+    try
+    {
+      group.visible = false;
+
+      var members:Array<Dynamic> = group.members;
+      if (members == null) return;
+
+      for (member in members)
+      {
+        if (member == null) continue;
+        member.visible = false;
+      }
+    }
+    catch (e:Dynamic) {}
+  }
+
+  /** Hides a group and every sprite underneath it. */
+  function hideTree(node:Dynamic):Void
+  {
+    if (node == null) return;
+
+    // One try for the whole node instead of one per field: this walk runs on
+    // every frame, and throw setup dominates it on low-end devices.
+    try
+    {
+      node.visible = false;
+
+      var members:Array<Dynamic> = node.members;
+      if (members == null) return;
+
+      for (member in members)
+      {
+        hideTree(member);
+      }
+    }
+    catch (e:Dynamic) {}
+  }
+
+  function hideNode(node:Dynamic):Void
+  {
+    if (node == null) return;
+    try { node.visible = false; } catch (e:Dynamic) {}
+  }
+
+  /** True when `note` currently lives in the given strumline's note group. */
+  function belongsTo(strumline:Dynamic, note:Dynamic):Bool
+  {
+    if (strumline == null || note == null) return false;
+
+    var group:Dynamic = null;
+    try { group = strumline.notes; } catch (e:Dynamic) {}
+    if (group == null) return false;
+
+    var members:Array<Dynamic> = null;
+    try { members = group.members; } catch (e:Dynamic) {}
+    if (members == null) return false;
+
+    for (member in members)
+    {
+      if (member == note) return true;
+    }
+    return false;
+  }
+}

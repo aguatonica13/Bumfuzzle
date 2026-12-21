@@ -1,0 +1,106 @@
+{
+	"renderType": "sparrow",
+	"offsets": [
+		0,
+		0
+	],
+	"applyStageMatrix": false,
+	"startingAnimation": "firstDeath",
+	"death": {
+		"cameraOffsets": [
+			-300,
+			-90
+		]
+	},
+	"healthIcon": {
+		"shouldBop": true,
+		"offsets": [
+			0,
+			0
+		],
+		"isPixel": false,
+		"scale": 1,
+		"flipX": false,
+		"id": "bfgoob"
+	},
+	"assetPath": "characters/blabberdead",
+	"version": "1.0.0",
+	"danceEvery": 2,
+	"scale": 1,
+	"name": "BlabberDeath",
+	"flipX": true,
+	"cameraOffsets": [
+		-300,
+		-90
+	],
+	"flipY": false,
+	"singTime": 4,
+	"isPixel": true,
+	"atlasSettings": {
+		"applyStageMatrix": false,
+		"useRenderTexture": false,
+		"filterQuality": 1,
+		"cacheOnLoad": false,
+		"swfMode": true
+	},
+	"animations": [
+		{
+			"offsets": [
+				37,
+				11
+			],
+			"fps": 12,
+			"prefix": "death",
+			"animType": "framelabel",
+			"flipX": false,
+			"name": "firstDeath",
+			"looped": false,
+			"flipY": false,
+			"loop": false,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				37,
+				11
+			],
+			"fps": 12,
+			"prefix": "loop",
+			"animType": "framelabel",
+			"flipX": false,
+			"name": "deathLoop",
+			"looped": true,
+			"flipY": false,
+			"loop": true,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				37,
+				11
+			],
+			"fps": 12,
+			"prefix": "conf",
+			"animType": "framelabel",
+			"flipX": false,
+			"name": "deathConfirm",
+			"looped": false,
+			"flipY": false,
+			"loop": false,
+			"frameRate": 12
+		},
+		{
+			"flipY": false,
+			"offsets": [
+				37,
+				11
+			],
+			"frameRate": 12,
+			"prefix": "death",
+			"animType": "framelabel",
+			"flipX": false,
+			"name": "idle",
+			"looped": false
+		}
+	]
+}

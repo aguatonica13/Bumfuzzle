@@ -1,0 +1,247 @@
+import funkin.play.event.ScriptedSongEvent;
+import funkin.data.event.SongEventSchema;
+import funkin.data.event.SongEventSchema.SongEventFieldType;
+import funkin.play.PlayState;
+import funkin.Conductor;
+import funkin.play.stage.StageProp;
+import flixel.FlxObject;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+
+class Subtleflash extends ScriptedSongEvent
+{
+  var flashR:Int = 242;
+  var flashG:Int = 247;
+  var flashB:Int = 255;
+
+  var maxDrawsAlpha:Float = 0.025;
+  var baseDrawsAlpha:Float = 0;
+
+  var lastBeat:Int = -1;
+  var beatPoller:Null<FlxTween> = null;
+  var flashTween:Null<FlxTween> = null;
+
+  var createdDraws:StageProp = null;
+  var createdForStage:Dynamic = null;
+
+  public function new()
+  {
+    super('Subtleflash');
+  }
+
+  /** The white camera background is Bumfuzzle's alone. */
+  function isBumfuzzle():Bool
+  {
+    var state = PlayState.instance;
+    if (state == null) return false;
+
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var name:Dynamic = null;
+    try { name = chart.songName; } catch (e:Dynamic) {}
+    if (name == null) return false;
+
+    return ("" + name).toLowerCase() == "bumfuzzle";
+  }
+
+  override function handleEvent(data:Dynamic):Void
+  {
+    var value1:String = eventValue(data, 'value1');
+
+    if (value1 == '1')
+    {
+      startBeatPoller();
+    }
+    else if (value1 == '2')
+    {
+      cleanup();
+    }
+  }
+
+  function eventValue(data:Dynamic, key:String):String
+  {
+    var v:Dynamic = data.getDynamic(key);
+    if (v == null) return null;
+    return Std.string(v);
+  }
+
+  function cleanup():Void
+  {
+    stopBeatPoller();
+    if (flashTween != null)
+    {
+      flashTween.cancel();
+      flashTween = null;
+    }
+    if (PlayState.instance != null && isBumfuzzle())
+    {
+      var cam = PlayState.instance.camGame;
+      if (cam != null) cam.bgColor = 0xFFFFFFFF;
+    }
+    var d = createdDraws;
+    if (d != null) d.alpha = baseDrawsAlpha;
+    createdDraws = null;
+    createdForStage = null;
+  }
+
+  function getDrawsProp():StageProp
+  {
+    var stage = PlayState.instance?.currentStage;
+    if (stage == null)
+    {
+      createdDraws = null;
+      createdForStage = null;
+      return null;
+    }
+
+    var existing = stage.getNamedProp('doodles');
+    if (existing == null) existing = stage.getNamedProp('draws');
+    if (existing != null)
+    {
+      createdDraws = null;
+      createdForStage = null;
+      return existing;
+    }
+
+    if (createdDraws != null && createdForStage == stage) return createdDraws;
+
+    var created:StageProp = new StageProp();
+    created.loadTexture('ms/draws');
+    if (created.frames == null || created.frames.numFrames == 0) return null;
+
+    created.scale.set(1.4, 1.4);
+    created.updateHitbox();
+    created.x = -500;
+    created.y = -300;
+    created.scrollFactor.set(0.04, 0.04);
+    created.alpha = baseDrawsAlpha;
+    created.zIndex = 10;
+
+    stage.addProp(created, 'doodles');
+    stage.refresh();
+
+    createdDraws = created;
+    createdForStage = stage;
+    return createdDraws;
+  }
+
+  function startBeatPoller():Void
+  {
+    if (beatPoller != null)
+    {
+      beatPoller.cancel();
+      beatPoller = null;
+    }
+
+    lastBeat = Conductor.instance.currentBeat;
+
+    var pollTarget:FlxObject = new FlxObject();
+    beatPoller = FlxTween.tween(pollTarget, {x: 0}, 999999, {
+      onUpdate: function(_)
+      {
+        if (PlayState.instance == null || PlayState.instance.currentStage == null)
+        {
+          cleanup();
+          return;
+        }
+
+        var curBeat:Int = Conductor.instance.currentBeat;
+
+        if (lastBeat > curBeat)
+        {
+          cleanup();
+          return;
+        }
+
+        if (curBeat != lastBeat)
+        {
+          lastBeat = curBeat;
+          doFlash();
+        }
+      }
+    });
+  }
+
+  function stopBeatPoller():Void
+  {
+    if (beatPoller != null)
+    {
+      beatPoller.cancel();
+      beatPoller = null;
+    }
+  }
+
+  function doFlash():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      cleanup();
+      return;
+    }
+
+    if (!isBumfuzzle())
+    {
+      cleanup();
+      return;
+    }
+
+    var draws = getDrawsProp();
+    var cam = PlayState.instance.camGame;
+
+    if (cam != null) cam.bgColor = 0xFF000000 | (flashR << 16) | (flashG << 8) | flashB;
+    if (draws != null) draws.alpha = maxDrawsAlpha;
+
+    if (flashTween != null)
+    {
+      flashTween.cancel();
+      flashTween = null;
+    }
+
+    var flashTarget:FlxObject = new FlxObject();
+    flashTarget.x = 0;
+
+    flashTween = FlxTween.tween(flashTarget, {x: 1}, 0.3, {
+      ease: FlxEase.linear,
+      onUpdate: function(t:FlxTween)
+      {
+        var tVal:Float = 1.0 - t.percent;
+        if (tVal < 0) tVal = 0;
+        if (tVal > 1) tVal = 1;
+
+        var r:Int = Std.int(255 - ((255 - flashR) * tVal));
+        var g:Int = Std.int(255 - ((255 - flashG) * tVal));
+        var b:Int = Std.int(255 - ((255 - flashB) * tVal));
+
+        var cam2 = PlayState.instance?.camGame;
+        if (cam2 != null && isBumfuzzle()) cam2.bgColor = 0xFF000000 | (r << 16) | (g << 8) | b;
+
+        var d = getDrawsProp();
+        if (d != null) d.alpha = baseDrawsAlpha + ((maxDrawsAlpha - baseDrawsAlpha) * tVal);
+      },
+      onComplete: function(_)
+      {
+        flashTween = null;
+
+        var cam3 = PlayState.instance?.camGame;
+        if (cam3 != null && isBumfuzzle()) cam3.bgColor = 0xFFFFFFFF;
+
+        var d = getDrawsProp();
+        if (d != null) d.alpha = baseDrawsAlpha;
+      }
+    });
+  }
+
+  override function getEventSchema()
+  {
+    return [
+      {
+        name: 'value1',
+        title: 'Value 1',
+        type: SongEventFieldType.ENUM,
+        keys: ['On' => '1', 'Off' => '2']
+      }
+    ];
+  }
+}

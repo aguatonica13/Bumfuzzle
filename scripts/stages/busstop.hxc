@@ -1,0 +1,192 @@
+import funkin.graphics.FunkinSprite;
+import funkin.graphics.shaders.DropShadowShader;
+import Reflect;
+import flixel.FlxG;
+import funkin.modding.events.ScriptEvent.CountdownScriptEvent;
+import funkin.modding.events.ScriptEvent.SongTimeScriptEvent;
+import funkin.play.PlayState;
+import funkin.play.character.BaseCharacter;
+import funkin.play.stage.Stage;
+
+class BusStopStage extends Stage
+{
+  // Shadow color (RGB normalized, {1, 1, 1} -> white)
+  var shadowColor:Int = 0xFFFFFFFF;
+
+  // Adjust color values (Lighting)
+  var bfHue:Float = -25;
+  var bfSaturation:Float = -20;
+  var bfContrast:Float = -25;
+  var bfBrightness:Float = -46;
+
+  var gfHue:Float = -25;
+  var gfSaturation:Float = -20;
+  var gfContrast:Float = -25;
+  var gfBrightness:Float = -46;
+
+  var dadHue:Float = -20;
+  var dadSaturation:Float = -25;
+  var dadContrast:Float = -25;
+  var dadBrightness:Float = -46;
+
+  // Shadow intensity
+  var bfDistance:Float = 15;
+  var gfDistance:Float = 0;
+  var dadDistance:Float = 15;
+
+  // Shadow angle (position of the shadow), in degrees
+  var shadowAngle:Float = 90;
+
+  // Abot System characters (the GF shader only applies to these)
+  var gfAdjustFirstList:Array<String> = ['nene', 'nene-christmas'];
+
+  function new()
+  {
+    super('busstop');
+  }
+
+  override function buildStage()
+  {
+    super.buildStage();
+
+    // No white background here: the white stage camera belongs to Bumfuzzle
+    // only (goobin.lua / Subtleflash.lua). busstop.lua never touches bgColor.
+
+    // Apply the drop shadow shader to the stage props.
+    applyDropShadow(getNamedProp('Glorp'), bfHue, bfSaturation, bfContrast, bfBrightness, shadowAngle, bfDistance);
+    applyDropShadow(getNamedProp('goober'), bfHue, bfSaturation, bfContrast, bfBrightness, shadowAngle, bfDistance);
+    applyDropShadow(getNamedProp('Brie'), bfHue, bfSaturation, bfContrast, bfBrightness, shadowAngle, bfDistance);
+
+    // The black shade used by BusStopUI is owned by that event script so there
+    // is exactly one of them; see scripts/events/BusStopUI.hxc.
+  }
+
+  // CharacterType is a secondary enum declared inside BaseCharacter.hx, so it
+  // has no importable module path of its own; identify the slots by identity.
+  override function addCharacter(character:BaseCharacter, charType:Dynamic):Void
+  {
+    super.addCharacter(character, charType);
+
+    if (character == null || !character.visible) return;
+
+    if (character == getBoyfriend())
+    {
+      applyDropShadow(character, bfHue, bfSaturation, bfContrast, bfBrightness, shadowAngle, bfDistance);
+      return;
+    }
+
+    if (character == getDad())
+    {
+      applyDropShadow(character, dadHue, dadSaturation, dadContrast, dadBrightness, shadowAngle, dadDistance);
+      return;
+    }
+
+    if (character == getGirlfriend())
+    {
+      // busstop.json sets "hide_girlfriend": true, so the girlfriend never
+      // appears on this stage (Psych skips creating her entirely).
+      character.visible = false;
+      // The GF shader is applied on countdown start instead, see onCountdownStart().
+    }
+  }
+
+  override function onCountdownStart(event:CountdownScriptEvent)
+  {
+    super.onCountdownStart(event);
+
+    // Abot system characters get their shader applied a bit late, after they're fully loaded.
+    if (isGFAdjustFirst(getGirlfriend()?.characterId))
+    {
+      applyDropShadow(getGirlfriend(), gfHue, gfSaturation, gfContrast, gfBrightness, shadowAngle, gfDistance);
+    }
+  }
+
+  override function onBeatHit(event:SongTimeScriptEvent)
+  {
+    super.onBeatHit(event);
+
+    // busstop.lua: Glorp dances every 2nd beat, goober on every single beat
+    // (curBeat % 2 for Glorp, curBeat % 1 for goober).
+    if (event.beat % 2 == 0)
+    {
+      danceNamedProp('Glorp');
+    }
+
+    danceNamedProp('goober');
+  }
+
+  /**
+   * Plays the 'dance' animation on a named stage prop.
+   * The animation controller is fetched into a local first: HScript cannot chain a
+   * method call onto a property read (`prop.animation.play(...)` throws
+   * "Invalid access to field play").
+   */
+  function danceNamedProp(propName:String):Void
+  {
+    var prop:Dynamic = getNamedProp(propName);
+    if (prop == null) return;
+
+    var anim:Dynamic = null;
+    try { anim = prop.animation; } catch (e:Dynamic) { return; }
+    if (anim == null) return;
+
+    anim.play('dance', true);
+  }
+
+  function isGFAdjustFirst(charName:String):Bool
+  {
+    if (charName == null) return false;
+
+    for (name in gfAdjustFirstList)
+    {
+      if (name == charName) return true;
+    }
+    return false;
+  }
+
+  function applyDropShadow(sprite:FunkinSprite, hue:Float, saturation:Float, contrast:Float, brightness:Float, angle:Float, distance:Float):Void
+  {
+    if (sprite == null) return;
+
+    var rim:DropShadowShader = new DropShadowShader();
+    rim.baseHue = hue;
+    rim.baseSaturation = saturation;
+    rim.baseBrightness = brightness;
+    rim.baseContrast = contrast;
+    rim.color = shadowColor;
+    rim.angle = angle; // degrees, converted internally
+    rim.distance = distance;
+    rim.strength = 1;
+    rim.threshold = 0.1;
+
+    // Not every engine build exposes the antialias sample count; setting it
+    // unconditionally throws "Invalid access to field antialiasAmt" and the
+    // exception kills this whole function, so only set it when it exists.
+    if (Reflect.hasField(rim, 'antialiasAmt'))
+    {
+      Reflect.setField(rim, 'antialiasAmt', 2);
+    }
+
+    rim.attachedSprite = sprite;
+
+    sprite.shader = rim;
+
+    // Keep the frame bounds and rotation offset in sync with the sprite's animation.
+    var frameChange = Reflect.hasField(sprite.animation, 'onFrameChange') ? Reflect.field(sprite.animation, 'onFrameChange') : null;
+    if (frameChange != null)
+    {
+      frameChange.add(function(animName:String, frameNumber:Int, frameIndex:Int)
+      {
+        if (sprite.frame != null) rim.updateFrameInfo(sprite.frame);
+      });
+    }
+    else
+    {
+      // Older flixel builds only have the classic callback for this.
+      sprite.animation.callback = function(animName:String, frameNumber:Int, frameIndex:Int)
+      {
+        if (sprite.frame != null) rim.updateFrameInfo(sprite.frame);
+      };
+    }
+  }
+}

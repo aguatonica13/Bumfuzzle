@@ -1,0 +1,543 @@
+import funkin.play.event.ScriptedSongEvent;
+import funkin.data.event.SongEventSchema;
+import funkin.data.event.SongEventSchema.SongEventFieldType;
+import funkin.play.PlayState;
+import funkin.play.GameOverSubState;
+import funkin.graphics.FunkinSprite;
+import Reflect;
+import funkin.Conductor;
+import flixel.FlxG;
+import flixel.FlxObject;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+
+class BusStopUI extends ScriptedSongEvent
+{
+  var goobCount:Int = 50;
+  var goobSpacing:Float = 10;
+  var goobScale:Float = 0.70;
+  var triangleSpeed:Float = 100;
+  var goobSpeed:Float = 130;
+  var darkAlpha:Float = 0.6;
+
+  var uiCreated:Bool = false;
+  var uiVisible:Bool = false;
+
+  var dark:Dynamic = null;
+
+  var uiOwner:Null<PlayState> = null;
+
+  var topWidth:Float = 0;
+  var bottomWidth:Float = 0;
+  var totalGoobWidth:Float = 0;
+
+  var topBar1:FunkinSprite = null;
+  var topBar2:FunkinSprite = null;
+  var bottomBar1:FunkinSprite = null;
+  var bottomBar2:FunkinSprite = null;
+  var goobs:Array<FunkinSprite> = [];
+
+  var scrollPoller:Null<FlxTween> = null;
+  var lastScrollBeat:Int = -1;
+
+  static var UI_Z_INDEX:Float = 2147483647;
+
+  static var TOP_BAR_Z_INDEX:Float = 999;
+
+  static var PARK_MARGIN:Float = 100;
+
+  /** Extra world units around the camera view, so rounding cannot leave a bright edge. */
+  static var DARK_PAD:Float = 4;
+
+  public function new()
+  {
+    super('BusStopUI');
+  }
+
+  override function handleEvent(data:Dynamic):Void
+  {
+    var value1:String = eventValue(data, 'value1');
+
+    if (value1 == '1' || value1 == 'On')
+    {
+      showUI();
+    }
+    else if (value1 == '2' || value1 == 'Off')
+    {
+      hideUI();
+    }
+  }
+
+  function eventValue(data:Dynamic, key:String):String
+  {
+    var v:Dynamic = data.getDynamic(key);
+    if (v == null) return null;
+    return Std.string(v);
+  }
+
+  function showUI():Void
+  {
+    var state:PlayState = PlayState.instance;
+    if (state == null) return;
+
+    // A restart or a retry builds a new play state. The bars and the scroll
+    // poller still belong to the previous one, so drop them first: the next
+    // activation then slides the bars in from their parked positions like it
+    // did the first time, instead of looking like a continuation.
+    if (uiOwner != state) resetForNewSong();
+
+    ensureUI();
+    if (uiVisible) return;
+    uiVisible = true;
+
+    // Keep the black mask above every stage prop and below the characters,
+    // including characters that were swapped in by Change Character events.
+    applyLayerOrder();
+    fitDark();
+
+    if (scrollPoller == null) startScrollPoller();
+
+    slideBar(topBar1, 0);
+    slideBar(topBar2, 0);
+    slideBar(bottomBar1, FlxG.height - 120);
+    slideBar(bottomBar2, FlxG.height - 120);
+
+    if (dark != null)
+    {
+      FlxTween.cancelTweensOf(dark);
+      FlxTween.tween(dark, {alpha: darkAlpha}, 1, {ease: FlxEase.quadOut});
+    }
+
+    for (goob in goobs)
+    {
+      if (goob == null) continue;
+      FlxTween.cancelTweensOf(goob);
+      FlxTween.tween(goob, {alpha: 1}, 0.5, {ease: FlxEase.linear});
+    }
+  }
+
+  /** Drops everything built for a play state that is gone (death/restart). */
+  function resetForNewSong():Void
+  {
+    if (scrollPoller != null)
+    {
+      scrollPoller.cancel();
+      scrollPoller = null;
+    }
+
+    uiVisible = false;
+    uiCreated = false;
+    uiOwner = null;
+    lastScrollBeat = -1;
+
+    topBar1 = null;
+    topBar2 = null;
+    bottomBar1 = null;
+    bottomBar2 = null;
+    dark = null;
+    goobs = [];
+    totalGoobWidth = 0;
+  }
+
+  function hideUI():Void
+  {
+    uiVisible = false;
+    lastScrollBeat = -1;
+
+    if (scrollPoller != null)
+    {
+      scrollPoller.cancel();
+      scrollPoller = null;
+    }
+
+    slideBarOut(topBar1);
+    slideBarOut(topBar2);
+    slideBarOutBelow(bottomBar1);
+    slideBarOutBelow(bottomBar2);
+
+    if (dark != null)
+    {
+      FlxTween.cancelTweensOf(dark);
+      FlxTween.tween(dark, {alpha: 0}, 1, {ease: FlxEase.quadIn});
+    }
+
+    for (goob in goobs)
+    {
+      if (goob == null) continue;
+      FlxTween.cancelTweensOf(goob);
+      FlxTween.tween(goob, {alpha: 0}, 0.3, {ease: FlxEase.linear});
+    }
+  }
+
+  /**
+   * Covers the whole camera view with the black mask.
+   *
+   * The mask is positioned in world space (scrollFactor 1), so it has to follow
+   * the camera exactly: camGame shows `width / zoom` world units, centred on its
+   * scroll point plus half of the viewport. The old fixed screen-size maths only
+   * worked for a 16:9 desktop view at zoom 1, so the mask stopped short of the
+   * screen edges on a phone or on any stage that zooms out (busstop is 0.6).
+   */
+  function fitDark():Void
+  {
+    if (dark == null) return;
+
+    var playState:PlayState = PlayState.instance;
+    if (playState == null) return;
+
+    var cam:Dynamic = playState.camGame;
+    if (cam == null) return;
+
+    var camW:Float = 0;
+    var camH:Float = 0;
+    var zoom:Float = 1;
+    var scrollX:Float = 0;
+    var scrollY:Float = 0;
+    try
+    {
+      camW = cam.width;
+      camH = cam.height;
+      zoom = cam.zoom;
+      scrollX = cam.scroll.x;
+      scrollY = cam.scroll.y;
+    }
+    catch (e:Dynamic) { return; }
+
+    if (camW <= 0 || camH <= 0) return;
+    if (zoom < 0.05) zoom = 0.05;
+
+    var viewW:Float = camW / zoom;
+    var viewH:Float = camH / zoom;
+
+    dark.scale.set((viewW + DARK_PAD * 2) / dark.frameWidth, (viewH + DARK_PAD * 2) / dark.frameHeight);
+    dark.x = scrollX + (camW - viewW) * 0.5 - DARK_PAD;
+    dark.y = scrollY + (camH - viewH) * 0.5 - DARK_PAD;
+  }
+
+  /**
+   * Puts the black mask directly above every stage prop and directly below the
+   * characters, then re-sorts the stage.
+   * The stage only applies zIndex order when refresh() runs, and characters can
+   * be swapped in later by Change Character events, so this is re-asserted every
+   * time the event turns the UI on instead of being baked in once at build time.
+   */
+  function applyLayerOrder():Void
+  {
+    var playState:PlayState = PlayState.instance;
+    if (playState == null) return;
+    var stage = playState.currentStage;
+    if (stage == null) return;
+
+    var bf:Dynamic = stage.getBoyfriend();
+    var dad:Dynamic = stage.getDad();
+    var gf:Dynamic = stage.getGirlfriend();
+
+    // Highest zIndex used by a prop that is not a character (nor the mask).
+    var maxPropZ:Float = 0;
+    var members:Array<Dynamic> = stage.members;
+    for (m in members)
+    {
+      if (m == null || m == dark || m == bf || m == dad || m == gf) continue;
+      if (m.zIndex > maxPropZ) maxPropZ = m.zIndex;
+    }
+
+    var shadeZ:Float = maxPropZ + 5;
+
+    if (dark != null)
+    {
+      dark.zIndex = shadeZ;
+      dark.visible = true;
+      if (dark.cameras == null || dark.cameras.length == 0) dark.cameras = [playState.camGame];
+    }
+
+    for (char in [bf, dad, gf])
+    {
+      if (char == null) continue;
+      if (char.zIndex <= shadeZ) char.zIndex = shadeZ + 10;
+    }
+
+    stage.refresh();
+  }
+
+  function slideBar(bar:FunkinSprite, targetY:Float):Void
+  {
+    if (bar == null) return;
+    FlxTween.cancelTweensOf(bar);
+    FlxTween.tween(bar, {y: targetY}, 1, {ease: FlxEase.quadOut});
+  }
+
+  function slideBarOut(bar:FunkinSprite):Void
+  {
+    if (bar == null) return;
+    FlxTween.cancelTweensOf(bar);
+    FlxTween.tween(bar, {y: -(bar.height + PARK_MARGIN)}, 1, {ease: FlxEase.quadIn});
+  }
+
+  function slideBarOutBelow(bar:FunkinSprite):Void
+  {
+    if (bar == null) return;
+    FlxTween.cancelTweensOf(bar);
+    FlxTween.tween(bar, {y: FlxG.height + bar.height + PARK_MARGIN}, 1, {ease: FlxEase.quadIn});
+  }
+
+  function parkAbove(bar:FunkinSprite):Void
+  {
+    if (bar == null) return;
+    FlxTween.cancelTweensOf(bar);
+    bar.y = -(bar.height + PARK_MARGIN);
+  }
+
+  function parkBelow(bar:FunkinSprite):Void
+  {
+    if (bar == null) return;
+    FlxTween.cancelTweensOf(bar);
+    bar.y = FlxG.height + bar.height + PARK_MARGIN;
+  }
+
+  function ensureUI():Void
+  {
+    // The bars can only be reused while they are still in the play state; a
+    // retry can tear the stage props down and rebuild them in place, which
+    // leaves the old sprites orphaned.
+    if (uiCreated && uiOwner == PlayState.instance && uiStillAttached()) return;
+
+    if (scrollPoller != null)
+    {
+      scrollPoller.cancel();
+      scrollPoller = null;
+    }
+    uiVisible = false;
+    topBar1 = null;
+    topBar2 = null;
+    bottomBar1 = null;
+    bottomBar2 = null;
+    dark = null;
+    goobs = [];
+    totalGoobWidth = 0;
+    createUI();
+    uiCreated = true;
+    uiOwner = PlayState.instance;
+  }
+
+  function uiStillAttached():Bool
+  {
+    var state:PlayState = PlayState.instance;
+    if (state == null || topBar1 == null) return false;
+
+    var members:Array<Dynamic> = null;
+    try { members = state.members; } catch (e:Dynamic) {}
+    if (members == null) return false;
+
+    for (member in members)
+    {
+      if (member == topBar1) return true;
+    }
+    return false;
+  }
+
+  function createUI():Void
+  {
+    var playState:PlayState = PlayState.instance;
+    var hudCam = playState.camHUD;
+    if (hudCam == null) return;
+
+    // Darken the stage while the bus stop UI is on screen. The shade lives here
+    // and not in the stage, so exactly one exists and applyLayerOrder() can put
+    // it above every prop and behind the characters each time the event fires.
+    var stage = playState.currentStage;
+
+    // One opaque pixel, scaled over the view by fitDark(): the mask is a flat
+    // colour, so a full-screen-sized graphic would only waste texture memory
+    // (a 3x-screen bitmap is tens of MB on a phone).
+    // The origin is the top-left corner, so fitDark() can place the rect by its
+    // edges, and the scroll factor stays at 1: the rect is a world-space rect
+    // that fitDark() keeps on top of the camera view.
+    dark = new FunkinSprite(0, 0);
+    dark.makeGraphic(1, 1, 0xFF000000);
+    dark.origin.set(0, 0);
+    dark.scrollFactor.set(1, 1);
+    dark.cameras = [playState.camGame];
+    dark.zIndex = DARK_Z_INDEX;
+    if (stage != null)
+    {
+      stage.add(dark);
+      stage.refresh();
+    }
+    else
+    {
+      playState.add(dark);
+    }
+
+    dark.alpha = 0;
+
+    topBar1 = FunkinSprite.create(0, 0, 'Trianglestop');
+    topBar1.cameras = [hudCam];
+    topBar1.zIndex = TOP_BAR_Z_INDEX;
+    playState.add(topBar1);
+    parkAbove(topBar1);
+
+    topWidth = topBar1.width;
+
+    topBar2 = FunkinSprite.create(topWidth - 2, 0, 'Trianglestop');
+    topBar2.cameras = [hudCam];
+    topBar2.zIndex = TOP_BAR_Z_INDEX;
+    playState.add(topBar2);
+    parkAbove(topBar2);
+
+    bottomBar1 = FunkinSprite.create(0, 0, 'Trianglesbottom');
+    bottomBar1.cameras = [hudCam];
+    bottomBar1.zIndex = UI_Z_INDEX;
+    playState.add(bottomBar1);
+    parkBelow(bottomBar1);
+
+    bottomWidth = bottomBar1.width;
+
+    bottomBar2 = FunkinSprite.create(-bottomWidth + 2, 0, 'Trianglesbottom');
+    bottomBar2.cameras = [hudCam];
+    bottomBar2.zIndex = UI_Z_INDEX;
+    playState.add(bottomBar2);
+    parkBelow(bottomBar2);
+
+    var goobPath:String = 'goobethian';
+    var probe:FunkinSprite = FunkinSprite.createSparrow(0, 0, 'busstop/goobethian');
+    if (probe.frames != null && probe.frames.numFrames > 0)
+    {
+      goobPath = 'busstop/goobethian';
+    }
+    probe.destroy();
+
+    var goobY:Float = FlxG.height - 240;
+    var currentX:Float = 0;
+    totalGoobWidth = 0;
+    goobs = [];
+
+    for (i in 0...goobCount)
+    {
+      var goob:FunkinSprite = FunkinSprite.createSparrow(currentX, goobY, goobPath);
+      if (goob.frames == null || goob.frames.numFrames == 0)
+      {
+        goob.destroy();
+        continue;
+      }
+      goob.animation.addByPrefix('idle', 'dance', 10, true);
+      goob.animation.play('idle');
+      goob.scale.set(goobScale, goobScale);
+      goob.updateHitbox();
+      goob.alpha = 0;
+      goob.cameras = [hudCam];
+      goob.zIndex = UI_Z_INDEX;
+      playState.add(goob);
+
+      goobs.push(goob);
+      currentX -= (goob.width + goobSpacing);
+      totalGoobWidth += goob.width + goobSpacing;
+    }
+
+    playState.refresh();
+
+    startScrollPoller();
+  }
+
+  // BusStopUI.lua inserts the shade with addLuaSprite('busDark', false), i.e.
+  // in front of the stage props but behind every character. The props on the
+  // busstop stage peak at 160 and the lowest character sits at 200, so 170 is
+  // the fallback slot; applyLayerOrder() recomputes it from the live props.
+  static var DARK_Z_INDEX:Float = 170;
+
+  function startScrollPoller():Void
+  {
+    var dummy:FlxObject = new FlxObject();
+    scrollPoller = FlxTween.tween(dummy, {x: 0}, 2147483648, {
+      onUpdate: function(_)
+      {
+        updateScroll(FlxG.elapsed);
+      }
+    });
+  }
+
+  function updateScroll(elapsed:Float):Void
+  {
+    if (!uiVisible) return;
+
+    if (PlayState.instance == null)
+    {
+      if (scrollPoller != null)
+      {
+        scrollPoller.cancel();
+        scrollPoller = null;
+      }
+      return;
+    }
+
+    // On game over the run is finished, so play the regular out transition and
+    // the event is fully off before the retry.
+    if (isGameOver())
+    {
+      hideUI();
+      return;
+    }
+
+    // The pause screen (and any other substate) only stops the song: the bars,
+    // the goobs and the shade must stay exactly where they are and keep their
+    // place until the player resumes. Switching the UI off here is what made it
+    // disappear on pause.
+    if (PlayState.instance.subState != null) return;
+
+    // A window resize or a phone rotation changes the camera zoom while the
+    // shade is on screen; keep it covering the new viewport.
+    fitDark();
+
+    var curBeat:Int = Conductor.instance.currentBeat;
+    if (lastScrollBeat > curBeat) {
+      hideUI();
+      return;
+    }
+    lastScrollBeat = curBeat;
+
+    if (topBar1 == null || topBar2 == null || bottomBar1 == null || bottomBar2 == null) return;
+
+    var top1X:Float = topBar1.x - triangleSpeed * elapsed;
+    var top2X:Float = topBar2.x - triangleSpeed * elapsed;
+    if (top1X <= -topWidth) top1X = top2X + topWidth - 2;
+    if (top2X <= -topWidth) top2X = top1X + topWidth - 2;
+    topBar1.x = top1X;
+    topBar2.x = top2X;
+
+    var bottom1X:Float = bottomBar1.x + triangleSpeed * elapsed;
+    var bottom2X:Float = bottomBar2.x + triangleSpeed * elapsed;
+    if (bottom1X >= FlxG.width) bottom1X = bottom2X - bottomWidth + 2;
+    if (bottom2X >= FlxG.width) bottom2X = bottom1X - bottomWidth + 2;
+    bottomBar1.x = bottom1X;
+    bottomBar2.x = bottom2X;
+
+    if (totalGoobWidth <= 0) return;
+    for (i in 0...goobs.length)
+    {
+      var goob = goobs[i];
+      if (goob == null) continue;
+      var gx:Float = goob.x + goobSpeed * elapsed;
+      if (gx >= FlxG.width) gx -= totalGoobWidth;
+      goob.x = gx;
+    }
+  }
+
+  /** True while the death screen is open, which is the only case that hides the UI. */
+  function isGameOver():Bool
+  {
+    var over:Dynamic = null;
+    try { over = GameOverSubState.instance; } catch (e:Dynamic) {}
+    return over != null;
+  }
+
+  override function getEventSchema()
+  {
+    return [
+      {
+        name: 'value1',
+        title: 'Value 1',
+        type: SongEventFieldType.ENUM,
+        keys: ['On' => '1', 'Off' => '2']
+      }
+    ];
+  }
+}

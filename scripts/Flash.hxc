@@ -1,0 +1,124 @@
+// Port of bumfuzzle15/scripts/Flash.lua (P-Slice) to V-Slice HScript.
+// Red screen flash and camera tilt every time the player misses, including
+// pressing a direction with no note there (the lua's noteMissPress, which in
+// V-Slice arrives as a ghost miss).
+
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import flixel.FlxSprite;
+import flixel.FlxG;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+
+class BumfuzzleFlash extends Module
+{
+  var flashAlpha:Float = 0.1;
+  var flashTime:Float = 1;
+  var missColour:Int = 0xFF780425;
+
+  var missAngle:Float = 2;
+  var missAngleTime:Float = 0.5;
+
+  var side:Int = 1;
+  var flash:FlxSprite = null;
+  var flashTween:FlxTween = null;
+  var angleTween:FlxTween = null;
+
+  public function new()
+  {
+    super("BumfuzzleFlash", 2);
+  }
+
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+
+    var state = PlayState.instance;
+    if (state == null) return;
+    if (!isModSong(state)) return;
+
+    ensureFlash(state);
+  }
+
+  /** `PlayState.noteStyle` is private; the chart data gives the same id. */
+  function isModSong(state:PlayState):Bool
+  {
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var styleId:Dynamic = null;
+    try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+    return styleId == "bumfuzzle";
+  }
+
+  function ensureFlash(state:PlayState):Void
+  {
+    if (flash != null) return;
+
+    // The lua scales this 3x (scaleObject 'screenFlash', 3, 3); a
+    // screen-sized rect leaves the edges uncovered on a zoomed camera.
+    var flashW:Float = FlxG.width * 3;
+    var flashH:Float = FlxG.height * 3;
+    flash = new FlxSprite(0, 0);
+    flash.makeGraphic(Std.int(flashW), Std.int(flashH), missColour);
+    flash.x = (FlxG.width - flashW) / 2;
+    flash.y = (FlxG.height - flashH) / 2;
+    flash.scrollFactor.set(0, 0);
+    flash.cameras = [state.camGame];
+    flash.zIndex = 321;
+    flash.alpha = 0;
+    state.add(flash);
+    state.refresh();
+  }
+
+  function onNoteMiss(event)
+  {
+    miss();
+  }
+
+  // Pressing a lane with no note in it = the lua's noteMissPress.
+  function onNoteGhostMiss(event)
+  {
+    miss();
+  }
+
+  function miss():Void
+  {
+    var state = PlayState.instance;
+    if (state == null) return;
+    if (!isModSong(state)) return;
+
+    ensureFlash(state);
+    if (flash == null) return;
+
+    // Restart the fade instead of stacking tweens, so every miss gets the
+    // full flash even when two come close together.
+    if (flashTween != null) flashTween.cancel();
+    flash.alpha = flashAlpha;
+    flashTween = FlxTween.tween(flash, {alpha: 0}, flashTime, {ease: FlxEase.quadOut});
+
+    // Camera tilt, alternating sides like the lua does.
+    side = -side;
+    state.camGame.angle = missAngle * side;
+    if (angleTween != null) angleTween.cancel();
+    angleTween = FlxTween.tween(state.camGame, {angle: 0}, missAngleTime, {ease: FlxEase.quadOut});
+  }
+
+  override function onStateChangeBegin(event)
+  {
+    super.onStateChangeBegin(event);
+    if (flashTween != null)
+    {
+      flashTween.cancel();
+      flashTween = null;
+    }
+    if (angleTween != null)
+    {
+      angleTween.cancel();
+      angleTween = null;
+    }
+    flash = null;
+    side = 1;
+  }
+}

@@ -1,0 +1,96 @@
+{
+ "version": "2.2.4",
+ "songName": "Bumfuzzle",
+ "artist": "Critterpedia",
+ "charter": "Agua Tonica",
+ "offsets": { },
+ "playData": {
+  "difficulties": [
+   "normal"
+  ],
+  "characters": {
+   "player": "blabber",
+   "girlfriend": "girlber",
+   "opponent": "goob",
+   "opponentVocals": [
+    "goob"
+   ],
+   "playerVocals": [
+    "blabber"
+   ]
+  },
+  "stage": "goobin",
+  "noteStyle": "bumfuzzle",
+  "ratings": {
+   "easy": 0,
+   "normal": 7,
+   "hard": 7
+  },
+  "album": "goob",
+  "previewStart": 0.122789443800749,
+  "previewEnd": 0.248810188754149
+ },
+ "generatedBy": "Friday Night Funkin' - v0.8.6",
+ "timeChanges": [
+  {
+   "t": 0,
+   "b": 0,
+   "bpm": 145,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 105931.034482759,
+   "b": 256,
+   "bpm": 135,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 121931.034482759,
+   "b": 292,
+   "bpm": 136,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 123695.740365112,
+   "b": 296,
+   "bpm": 137,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 125447.56518263,
+   "b": 300,
+   "bpm": 138,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 127186.695617412,
+   "b": 304,
+   "bpm": 141,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 128888.823276987,
+   "b": 308,
+   "bpm": 143,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 130567.144955309,
+   "b": 312,
+   "bpm": 143,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 132245.46663363,
+   "b": 316,
+   "bpm": 144,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 133912.133300297,
+   "b": 320,
+   "bpm": 145,
+   "bt": [4, 4, 4, 4]
+  }
+ ]
+}

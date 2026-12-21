@@ -1,0 +1,139 @@
+import funkin.play.event.ScriptedSongEvent;
+import funkin.data.event.SongEventSchema;
+import funkin.data.event.SongEventSchema.SongEventFieldType;
+import funkin.play.PlayState;
+import funkin.Conductor;
+import flixel.FlxObject;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+
+class Busstopflash extends ScriptedSongEvent
+{
+  var lastBeat:Int = -1;
+  var beatPoller:Null<FlxTween> = null;
+  var fadeTween:Null<FlxTween> = null;
+
+  public function new()
+  {
+    super('busstopflash');
+  }
+
+  override function handleEvent(data:Dynamic):Void
+  {
+    var value1:String = eventValue(data, 'value1');
+
+    if (value1 == '1')
+    {
+      startBeatPoller();
+    }
+    else if (value1 == '2')
+    {
+      cleanup();
+    }
+  }
+
+  function eventValue(data:Dynamic, key:String):String
+  {
+    var v:Dynamic = data.getDynamic(key);
+    if (v == null) return null;
+    return Std.string(v);
+  }
+
+  function cleanup():Void
+  {
+    stopBeatPoller();
+    if (fadeTween != null)
+    {
+      fadeTween.cancel();
+      fadeTween = null;
+    }
+    var glow = PlayState.instance?.currentStage?.getNamedProp('glow');
+    if (glow != null) glow.alpha = 0;
+  }
+
+  function startBeatPoller():Void
+  {
+    if (beatPoller != null)
+    {
+      beatPoller.cancel();
+      beatPoller = null;
+    }
+
+    lastBeat = Conductor.instance.currentBeat;
+
+    var pollTarget:FlxObject = new FlxObject();
+    beatPoller = FlxTween.tween(pollTarget, {x: 0}, 999999, {
+      onUpdate: function(_)
+      {
+        if (PlayState.instance == null || PlayState.instance.currentStage == null)
+        {
+          cleanup();
+          return;
+        }
+
+        var curBeat:Int = Conductor.instance.currentBeat;
+
+        if (lastBeat > curBeat)
+        {
+          cleanup();
+          return;
+        }
+
+        if (curBeat != lastBeat)
+        {
+          lastBeat = curBeat;
+          doFlash();
+        }
+      }
+    });
+  }
+
+  function stopBeatPoller():Void
+  {
+    if (beatPoller != null)
+    {
+      beatPoller.cancel();
+      beatPoller = null;
+    }
+  }
+
+  function doFlash():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      cleanup();
+      return;
+    }
+
+    var glow = PlayState.instance.currentStage.getNamedProp('glow');
+    if (glow == null) return;
+
+    glow.alpha = 1;
+
+    if (fadeTween != null)
+    {
+      fadeTween.cancel();
+      fadeTween = null;
+    }
+
+    fadeTween = FlxTween.tween(glow, {alpha: 0}, 0.3, {
+      ease: FlxEase.linear,
+      onComplete: function(_)
+      {
+        fadeTween = null;
+      }
+    });
+  }
+
+  override function getEventSchema()
+  {
+    return [
+      {
+        name: 'value1',
+        title: 'Value 1',
+        type: SongEventFieldType.ENUM,
+        keys: ['On' => '1', 'Off' => '2']
+      }
+    ];
+  }
+}

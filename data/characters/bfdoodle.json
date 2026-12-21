@@ -1,0 +1,183 @@
+{
+	"version": "1.0.0",
+	"name": "BF Doodle",
+	"renderType": "sparrow",
+	"assetPath": "characters/Bfdoodle",
+	"flipX": true,
+	"flipY": false,
+	"scale": 0.8,
+	"offsets": [
+		0,
+		0
+	],
+	"cameraOffsets": [
+		-200,
+		70
+	],
+	"singTime": 4,
+	"danceEvery": 2,
+	"startingAnimation": "idle",
+	"isPixel": false,
+	"healthIcon": {
+		"id": "boyboy",
+		"isPixel": false,
+		"offsets": [
+			0,
+			0
+		],
+		"scale": 1,
+		"flipX": false
+	},
+	"animations": [
+		{
+			"name": "singLEFT",
+			"prefix": "Right",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				77,
+				2
+			]
+		},
+		{
+			"name": "singDOWN",
+			"prefix": "Down",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				-28,
+				-65
+			]
+		},
+		{
+			"name": "singUP",
+			"prefix": "Up",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				-19,
+				33
+			]
+		},
+		{
+			"name": "singRIGHT",
+			"prefix": "Left",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				-75,
+				-1
+			]
+		},
+		{
+			"name": "singLEFTmiss",
+			"prefix": "Miss",
+			"frameRate": 12,
+			"looped": false,
+			"offsets": [
+				-3,
+				56
+			]
+		},
+		{
+			"name": "singDOWNmiss",
+			"prefix": "Miss",
+			"frameRate": 12,
+			"looped": false,
+			"offsets": [
+				-3,
+				56
+			]
+		},
+		{
+			"name": "singUPmiss",
+			"prefix": "Miss",
+			"frameRate": 12,
+			"looped": false,
+			"offsets": [
+				-3,
+				56
+			]
+		},
+		{
+			"name": "singRIGHTmiss",
+			"prefix": "Miss",
+			"frameRate": 12,
+			"looped": false,
+			"offsets": [
+				-3,
+				56
+			]
+		},
+		{
+			"name": "hey",
+			"prefix": "BF HEY",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				-3,
+				5
+			]
+		},
+		{
+			"name": "hurt",
+			"prefix": "BF hit",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				14,
+				18
+			]
+		},
+		{
+			"name": "scared",
+			"prefix": "BF idle shaking",
+			"frameRate": 24,
+			"looped": true,
+			"offsets": [
+				-4,
+				0
+			]
+		},
+		{
+			"name": "dodge",
+			"prefix": "boyfriend dodge",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				-10,
+				-16
+			]
+		},
+		{
+			"name": "attack",
+			"prefix": "boyfriend attack",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				294,
+				267
+			]
+		},
+		{
+			"name": "pre-attack",
+			"prefix": "bf pre attack",
+			"frameRate": 24,
+			"looped": false,
+			"offsets": [
+				-40,
+				-40
+			]
+		},
+		{
+			"name": "idle",
+			"prefix": "Idle",
+			"frameRate": 24,
+			"looped": true,
+			"offsets": [
+				-5,
+				0
+			]
+		}
+	]
+}

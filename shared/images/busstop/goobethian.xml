@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="goobethian.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="dance0000" x="10" y="10" width="426" height="527"/>
+	<SubTexture name="dance0001" x="446" y="10" width="426" height="527"/>
+	<SubTexture name="dance0002" x="882" y="10" width="426" height="527"/>
+	<SubTexture name="dance0003" x="1318" y="10" width="426" height="527"/>
+</TextureAtlas>

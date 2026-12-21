@@ -1,0 +1,69 @@
+import funkin.play.notes.notestyle.NoteStyle;
+
+class BumfuzzleNoteStyle extends NoteStyle
+{
+  public function new()
+  {
+    super("bumfuzzle");
+    applyLoopFlags();
+  }
+
+  function applyLoopFlags():Void
+  {
+    if (_data == null || _data.assets == null) return;
+
+    if (_data.assets.note != null && _data.assets.note.data != null)
+    {
+      var noteData:Dynamic = _data.assets.note.data;
+
+      loopIfWanted(noteData.left);
+      loopIfWanted(noteData.down);
+      loopIfWanted(noteData.up);
+      loopIfWanted(noteData.right);
+    }
+
+    if (_data.assets.noteStrumline != null && _data.assets.noteStrumline.data != null)
+    {
+      var strumData:Dynamic = _data.assets.noteStrumline.data;
+
+      loopIfWanted(strumData.leftStatic);
+      loopIfWanted(strumData.leftPress);
+      loopIfWanted(strumData.leftConfirm);
+      loopIfWanted(strumData.leftConfirmHold);
+
+      loopIfWanted(strumData.downStatic);
+      loopIfWanted(strumData.downPress);
+      loopIfWanted(strumData.downConfirm);
+      loopIfWanted(strumData.downConfirmHold);
+
+      loopIfWanted(strumData.upStatic);
+      loopIfWanted(strumData.upPress);
+      loopIfWanted(strumData.upConfirm);
+      loopIfWanted(strumData.upConfirmHold);
+
+      loopIfWanted(strumData.rightStatic);
+      loopIfWanted(strumData.rightPress);
+      loopIfWanted(strumData.rightConfirm);
+      loopIfWanted(strumData.rightConfirmHold);
+    }
+  }
+
+  function loopIfWanted(anim:Dynamic):Void
+  {
+    if (anim == null) return;
+
+    var prefix:String = anim.prefix;
+
+    if (prefix == "arrowDOWN"
+      || prefix == "arrowLEFT"
+      || prefix == "arrowRIGHT"
+      || prefix == "arrowUP"
+      || prefix == "blue"
+      || prefix == "green"
+      || prefix == "red"
+      || prefix == "purple")
+    {
+      anim.looped = true;
+    }
+  }
+}

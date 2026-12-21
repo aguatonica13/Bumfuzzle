@@ -1,0 +1,13 @@
+import funkin.modding.module.Module;
+import funkin.ui.options.OptionsState;
+import Std;
+
+/* The time bar settings used to be options in the options menu. They are fixed
+   in scripts/TimeBar.hxc now, so this module registers no menu items. It stays
+   as a module so the script keeps loading the same way it always has. */
+class TimeBarOptions extends Module {
+
+    function new (){
+        super("Time Bar Options", 22, {state: OptionsState});
+    }
+}

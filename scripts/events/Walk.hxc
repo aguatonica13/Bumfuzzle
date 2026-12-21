@@ -1,0 +1,160 @@
+import funkin.play.event.ScriptedSongEvent;
+import funkin.data.event.SongEventSchema;
+import funkin.data.event.SongEventSchema.SongEventFieldType;
+import funkin.play.PlayState;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import funkin.play.stage.Stage;
+import funkin.play.stage.StageProp;
+
+class Walk extends ScriptedSongEvent
+{
+  var walker:StageProp = null;
+  var walkerTween:FlxTween = null;
+
+  public function new()
+  {
+    super('Walk');
+  }
+
+  override function handleEvent(data:Dynamic):Void
+  {
+    var spritePath:String = eventValue(data, 'value1');
+    var direction:String = eventValue(data, 'value2');
+
+    if (spritePath == null || spritePath == '') return;
+
+    spawnWalker(spritePath, direction == '1', -1000, 1800, 750, 20);
+  }
+
+  function eventValue(data:Dynamic, key:String):String
+  {
+    var v:Dynamic = data.getDynamic(key);
+    if (v == null) return null;
+    return Std.string(v);
+  }
+
+  function spawnWalker(spritePath:String, fromRight:Bool, startX:Float, endX:Float, walkY:Float, duration:Float):Void
+  {
+    var stage:Stage = PlayState.instance?.currentStage;
+    if (stage == null) return;
+
+    if (walkerTween != null)
+    {
+      walkerTween.cancel();
+      walkerTween = null;
+    }
+
+    var existing = stage.getNamedProp('WalkCharacter');
+    if (existing != null)
+    {
+      stage.remove(existing);
+      existing.destroy();
+    }
+
+    walker = new StageProp();
+    walker.loadSparrow(spritePath);
+
+    if (walker.frames == null || walker.frames.numFrames == 0)
+    {
+      var slash:Int = spritePath.lastIndexOf('/');
+      if (slash >= 0 && slash < spritePath.length - 1)
+      {
+        walker.loadSparrow(spritePath.substr(slash + 1));
+      }
+    }
+
+    if (walker.frames == null || walker.frames.numFrames == 0)
+    {
+      trace('Walk: could not find sprite "' + spritePath + '"');
+      walker.destroy();
+      return;
+    }
+
+    var anim:Dynamic = walker.animation;
+    if (anim != null)
+    {
+      anim.addByPrefix('walk', 'walk', 12, true);
+      anim.play('walk');
+    }
+
+    walker.scrollFactor.set(1.5, 1.5);
+    walker.scale.set(2, 2);
+    walker.updateHitbox();
+
+    walker.x = fromRight ? endX : startX;
+    walker.y = walkY;
+    walker.flipX = fromRight;
+    walker.zIndex = 1000;
+
+    stage.addProp(walker, 'WalkCharacter');
+    stage.refresh();
+
+    walkerTween = FlxTween.tween(walker, {x: fromRight ? startX : endX}, duration, {
+      ease: FlxEase.linear,
+      onComplete: function(_)
+      {
+        walkerTween = null;
+        var cur:Stage = PlayState.instance?.currentStage;
+        if (cur != null)
+        {
+          cur.remove(walker);
+          walker.destroy();
+        }
+        walker = null;
+      }
+    });
+  }
+
+  // Tweens are global in Flixel, so they keep running while the song is
+  // paused unless they are switched off explicitly.
+  override function onPause(event):Void
+  {
+    super.onPause(event);
+    if (walkerTween != null) walkerTween.active = false;
+    if (walker != null)
+    {
+      var animPause:Dynamic = walker.animation;
+      if (animPause != null) animPause.pause();
+    }
+  }
+
+  override function onResume(event):Void
+  {
+    super.onResume(event);
+    if (walkerTween != null) walkerTween.active = true;
+    if (walker != null)
+    {
+      var animResume:Dynamic = walker.animation;
+      if (animResume != null) animResume.resume();
+    }
+  }
+
+  override function onDestroy(event):Void
+  {
+    super.onDestroy(event);
+    if (walkerTween != null)
+    {
+      walkerTween.cancel();
+      walkerTween = null;
+    }
+    walker = null;
+  }
+
+  override function getEventSchema()
+  {
+    return [
+      {
+        name: 'value1',
+        title: 'Character sprite',
+        type: SongEventFieldType.STRING
+      },
+      {
+        name: 'value2',
+        title: 'Direction',
+        type: SongEventFieldType.ENUM,
+        keys: ['From right' => '1', 'From left' => '2']
+      }
+    ];
+  }
+}

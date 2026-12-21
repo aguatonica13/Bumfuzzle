@@ -1,0 +1,308 @@
+// Port of bumfuzzle15/custom_events/"Camera Bop.lua" (P-Slice) to V-Slice HScript.
+//
+// Original lua:
+//   local every, power = 0, 1
+//   onEvent('Camera Bop', v1, v2):
+//       every = floor((tonumber(v1) or 4) * 4 + 0.5)   -- frequency in beats -> steps
+//       power = tonumber(v2) or 1
+//       setProperty('camZoomingMult', 0)               -- stops the engine's own bop
+//       setProperty('camZooming', true)
+//   onStepHit():
+//       if every <= 0 or not cameraZoomOnBeat or curStep % every ~= 0 then return end
+//       camGame.zoom += 0.015 * power
+//       camHUD.zoom  += 0.03  * power
+//
+// PlayState.update then decays with
+//   lerp(defaultCamZoom, zoom, exp(-elapsed * 3.125 * camZoomingDecay * playbackRate))
+// and camZoomingDecay is 1 for this mod (its own "Zoom Cam" event never changes
+// it), so the decay constant is 3.125.
+//
+// V-Slice's SetCameraBop is multiplicative (zoom = currentCameraZoom * 1.0225)
+// and decays with 0.95^dt, which is what made the bop look different. These
+// events are now the original "Camera Bop" ones: value1 = frequency in beats,
+// value2 = intensity. The zoom is written after PlayState.update so the
+// engine's own bop cannot fight it.
+//
+// Before the first Camera Bop event P-Slice still runs its built-in bop: every 4
+// beats, +0.015, starting at the first opponent note. This does the same.
+
+import Reflect;
+import funkin.play.event.ScriptedSongEvent;
+import funkin.data.event.SongEventSchema;
+import funkin.data.event.SongEventSchema.SongEventFieldType;
+import funkin.play.PlayState;
+import funkin.play.GameOverSubState;
+import funkin.Conductor;
+import funkin.Preferences;
+import flixel.FlxG;
+
+class CameraBop extends ScriptedSongEvent
+{
+  // Camera Bop.lua: every / power (engine defaults until the first event).
+  var every:Dynamic = 16.0; // 4 beats x 4 steps
+  var power:Dynamic = 1.0;
+
+  // P-Slice's camZooming: switched on by the first opponent note.
+  var enabled:Bool = false;
+
+  var camZoom:Float = 0.0;
+  var hudZoom:Float = 1.0;
+  var lastBase:Float = 0.0;
+  var ready:Bool = false;
+  var hooked:Bool = false;
+  var owner:Dynamic = null;
+
+  // playbackRate, refreshed on the beat instead of every frame.
+  var bopSpeed:Float = 1.0;
+  var bopSpeedBeat:Int = -1;
+
+  public function new()
+  {
+    super("Camera Bop");
+  }
+
+  override function handleEvent(data:Dynamic):Void
+  {
+    var freq:Dynamic = null;
+    var intensity:Dynamic = null;
+    try { freq = data.getFloat("value1"); } catch (e:Dynamic) {}
+    try { intensity = data.getFloat("value2"); } catch (e:Dynamic) {}
+
+    if (freq == null) freq = 4.0;
+    if (intensity == null) intensity = 1.0;
+
+    every = Math.floor(freq * 4 + 0.5);
+    power = intensity;
+    enabled = true; // lua: camZooming = true
+  }
+
+  override function onStateChangeBegin(event):Void
+  {
+    reset();
+  }
+
+  override function onSongRetry(event):Void
+  {
+    reset();
+  }
+
+  function reset():Void
+  {
+    every = 16.0;
+    power = 1.0;
+    enabled = false;
+    camZoom = 0.0;
+    hudZoom = 1.0;
+    lastBase = 0.0;
+    ready = false;
+    owner = null;
+    bopSpeed = 1.0;
+    bopSpeedBeat = -1;
+  }
+
+  /** P-Slice: `if (songName != 'tutorial') camZooming = true;` in opponentNoteHit. */
+  override function onNoteHit(event):Void
+  {
+    var note:Dynamic = null;
+    try { note = event.note; } catch (e:Dynamic) {}
+    if (!isOpponentNote(PlayState.instance, note)) return;
+    enabled = true;
+  }
+
+  /** Camera Bop.lua's onStepHit. */
+  override function onStepHit(event):Void
+  {
+    if (!enabled || !zoomingEnabled()) return;
+
+    var step:Dynamic = null;
+    try { step = Conductor.instance.currentStep; } catch (e:Dynamic) { return; }
+    if (step == null) return;
+    if (every == null || every <= 0) return;
+    if (!isMultiple(step, every)) return;
+
+    camZoom += 0.015 * power;
+    hudZoom += 0.03 * power;
+  }
+
+  /** Runs after PlayState.update (which writes the camera), so these values win. */
+  override function onUpdate(event):Void
+  {
+    if (!hooked)
+    {
+      hooked = true;
+      try
+      {
+        var self:Dynamic = this;
+        FlxG.signals.postUpdate.add(function() { self.tick(); });
+      }
+      catch (e:Dynamic) {}
+    }
+
+    if (PlayState.instance == null) reset();
+  }
+
+  function tick():Void
+  {
+    var state:Dynamic = PlayState.instance;
+    if (state == null) return;
+
+    // The death screen drives the camera itself (P-Slice's 1x game over view).
+    var over:Dynamic = null;
+    try { over = GameOverSubState.instance; } catch (e:Dynamic) {}
+    if (over != null) return;
+
+    // P-Slice's bop lives in PlayState.update, which stops while the pause
+    // screen (or any other substate) is open. The zoom freezes where it was
+    // and no camera writes happen, so a pause cannot keep the bop going.
+    var sub:Dynamic = null;
+    try { sub = state.subState; } catch (e:Dynamic) {}
+    if (sub != null) return;
+
+    var base:Dynamic = null;
+    try { base = state.currentCameraZoom; } catch (e:Dynamic) { return; }
+    if (base == null || base <= 0) return;
+
+    // V-Slice's own camera bop runs whenever cameraZoomRate > 0. Keep it off so
+    // these songs only ever use the ported "Camera Bop" values.
+    try { state.cameraZoomRate = 0.0; } catch (e:Dynamic) {}
+
+    if (state != owner)
+    {
+      owner = state;
+      every = 16.0;
+      power = 1.0;
+      enabled = false;
+      camZoom = base;
+      hudZoom = 1.0;
+      lastBase = base;
+      ready = true;
+    }
+
+    if (!ready)
+    {
+      ready = true;
+      camZoom = base;
+      lastBase = base;
+      hudZoom = 1.0;
+    }
+
+    // Zoom Cam shifts defaultCamZoom and keeps the bop offset above it; V-Slice
+    // tweens currentCameraZoom instead, so carry the base change over by hand.
+    camZoom += base - lastBase;
+    lastBase = base;
+
+    if (!enabled)
+    {
+      // Before the first opponent note P-Slice leaves the camera on the base zoom.
+      camZoom = base;
+      hudZoom = 1.0;
+    }
+    else
+    {
+      var elapsed:Float = 0.0;
+      try { elapsed = FlxG.elapsed; } catch (e:Dynamic) {}
+
+      // playbackRate rarely changes; refresh it on the beat instead of reading
+      // it through reflection on every frame.
+      var beat:Int = bopSpeedBeat;
+      try { beat = Conductor.instance.currentBeat; } catch (e:Dynamic) {}
+      if (beat != bopSpeedBeat)
+      {
+        bopSpeedBeat = beat;
+
+        var raw:Dynamic = readField(state, "playbackRate");
+        if (raw != null) bopSpeed = raw;
+        if (bopSpeed <= 0) bopSpeed = 1.0;
+      }
+
+      var k:Float = Math.exp(-elapsed * 3.125 * bopSpeed);
+      camZoom = base + (camZoom - base) * k;
+      hudZoom = 1.0 + (hudZoom - 1.0) * k;
+    }
+
+    try { FlxG.camera.zoom = camZoom; } catch (e:Dynamic) {}
+
+    var hud:Dynamic = null;
+    try { hud = state.camHUD; } catch (e:Dynamic) {}
+    if (hud != null)
+    {
+      try { hud.zoom = hudZoom; } catch (e:Dynamic) {}
+    }
+  }
+
+  /** lua: `not cameraZoomOnBeat` (the camera zoom preference). */
+  function zoomingEnabled():Bool
+  {
+    var value:Dynamic = null;
+    try { value = Preferences.zoomCamera; } catch (e:Dynamic) {}
+    if (value == null) return true;
+    return value == true;
+  }
+
+  static function isMultiple(value:Dynamic, step:Dynamic):Bool
+  {
+    if (step == null || step <= 0) return false;
+    var quotient:Float = value / step;
+    return Math.abs(quotient - Math.round(quotient)) < 0.0001;
+  }
+
+  static function readField(obj:Dynamic, name:String):Dynamic
+  {
+    if (obj == null) return null;
+    var value:Dynamic = null;
+    try { value = Reflect.field(obj, name); } catch (e:Dynamic) {}
+    if (value != null) return value;
+    try { value = Reflect.getProperty(obj, name); } catch (e:Dynamic) {}
+    return value;
+  }
+
+  /** Same opponent test the custom HUD uses; V-Slice notes expose the chart flag. */
+  static function isOpponentNote(state:Dynamic, note:Dynamic):Bool
+  {
+    if (state == null || note == null) return false;
+
+    var data:Dynamic = null;
+    try { data = note.noteData; } catch (e:Dynamic) {}
+
+    if (data != null)
+    {
+      var mustHit:Dynamic = null;
+      try { mustHit = data.getMustHitNote(); } catch (e:Dynamic) {}
+      if (mustHit != null) return mustHit == false;
+    }
+
+    var strumline:Dynamic = null;
+    try { strumline = state.opponentStrumline; } catch (e:Dynamic) {}
+    if (strumline == null) return false;
+
+    var group:Dynamic = null;
+    try { group = strumline.notes; } catch (e:Dynamic) {}
+    if (group == null) return false;
+
+    var members:Dynamic = null;
+    try { members = group.members; } catch (e:Dynamic) {}
+    if (members == null) return false;
+
+    for (member in members)
+    {
+      if (member == note) return true;
+    }
+    return false;
+  }
+
+  override function getEventSchema()
+  {
+    return [
+      {
+        name: 'value1',
+        title: 'Frequency (beats)',
+        type: SongEventFieldType.FLOAT
+      },
+      {
+        name: 'value2',
+        title: 'Intensity',
+        type: SongEventFieldType.FLOAT
+      }
+    ];
+  }
+}

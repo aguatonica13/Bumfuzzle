@@ -1,0 +1,81 @@
+{
+	"renderType": "sparrow",
+	"version": "1.0.1",
+	"offsets": [
+		0,
+		0
+	],
+	"danceEvery": 2,
+	"scale": 0.8,
+	"name": "Critter",
+	"cameraOffsets": [
+		-73,
+		-166
+	],
+	"flipX": false,
+	"isPixel": false,
+	"singTime": 3.00000000000001,
+	"startingAnimation": "idle",
+	"healthIcon": {
+		"id": "critter",
+		"isPixel": false
+	},
+	"assetPath": "characters/critter",
+	"animations": [
+		{
+			"frameIndices": [],
+			"prefix": "Left",
+			"offsets": [
+				363,
+				110
+			],
+			"frameRate": 12,
+			"name": "singLEFT",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Down",
+			"offsets": [
+				284,
+				13
+			],
+			"frameRate": 12,
+			"name": "singDOWN",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Up",
+			"offsets": [
+				335,
+				139
+			],
+			"frameRate": 12,
+			"name": "singUP",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Right",
+			"offsets": [
+				230,
+				109
+			],
+			"frameRate": 12,
+			"name": "singRIGHT",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Idle",
+			"offsets": [
+				350,
+				111
+			],
+			"frameRate": 12,
+			"name": "idle",
+			"looped": false
+		}
+	]
+}

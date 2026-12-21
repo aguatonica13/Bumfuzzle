@@ -1,0 +1,239 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.Preferences;
+import flixel.FlxG;
+
+/**
+ * Equal outer margins for the two strumlines on the mod's songs.
+ *
+ * The engine places the opponent strumline at the left edge of the screen and
+ * the player strumline on the right half, which leaves a wider margin on the
+ * right than on the left (the engine's "classic" layout). Once the mod's own
+ * receptors are drawn that difference is easy to see.
+ *
+ * Every frame the module measures the distance from the left screen edge to the
+ * first opponent receptor and from the last player receptor to the right edge,
+ * then shifts both strumlines by the same amount until the two match. Because
+ * both lines move together, the gap in the middle keeps its size. The
+ * comparison is recomputed every frame, so it also survives downscroll flips
+ * and any repositioning the engine does on its own, and it stops touching the
+ * lines as soon as the margins match.
+ *
+ * Scoped to the mod's note style, like the other ported scripts.
+ *
+ * On mobile the arrow touch scheme is skipped: the engine already centres the
+ * large player strumline on that scheme and shrinks the opponent into a mini
+ * line at the top, and equalising the screen margins there would drag the mini
+ * opponent into the middle of the screen.
+ */
+class CentredStrumlines extends Module
+{
+  /**
+   * Static drawn width of each receptor, learned once per direction.
+   *
+   * Press and confirm frames are larger than the static frame, so the smallest
+   * width seen is the static one; keeping that makes the measured span stay put
+   * while a receptor animates.
+   */
+  var playerWidths:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+  var opponentWidths:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+
+  // Last layout this module solved. The engine only moves the strumlines on
+  // setup, restart and resize, so while these match the receptors do not need
+  // to be measured again.
+  var lastWidth:Float = -1;
+  var lastPlayerX:Float = 0;
+  var lastOpponentX:Float = 0;
+  var hasLayout:Bool = false;
+
+  // The mobile controls handler is resolved once instead of on every frame.
+  var controlsHandler:Class<Dynamic> = null;
+  var controlsResolved:Bool = false;
+
+  // isModSong() runs every frame; the chart check is cached per play state.
+  var modState:Dynamic = null;
+  var modSong:Bool = false;
+
+  function new()
+  {
+    super("CentredStrumlines", 7);
+  }
+
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    var state:PlayState = PlayState.instance;
+    if (state == null) return;
+    if (state.subState != null) return;
+    if (isTouchArrowMode()) return;
+    if (!isModSong(state)) return;
+
+    centre(state);
+  }
+
+  /**
+   * Whether the mobile arrow touch scheme owns the layout.
+   *
+   * `Preferences.controlsScheme` only exists on mobile builds, so reading it
+   * inside a try also detects the mobile build (on desktop the read throws and
+   * the module keeps centring). An attached controller brings back the normal
+   * layout, which is why it is also checked for.
+   */
+  function isTouchArrowMode():Bool
+  {
+    var scheme:Dynamic = null;
+    try { scheme = Preferences.controlsScheme; } catch (e:Dynamic) {}
+    if (scheme != "Arrows") return false;
+
+    var external:Bool = false;
+    try { external = FlxG.gamepads.numActiveGamepads > 0; } catch (e:Dynamic) {}
+
+    if (!controlsResolved)
+    {
+      controlsResolved = true;
+      try { controlsHandler = Type.resolveClass("funkin.mobile.input.ControlsHandler"); }
+      catch (e:Dynamic) {}
+    }
+    if (controlsHandler != null)
+    {
+      try { external = external || controlsHandler.hasExternalInputDevice; }
+      catch (e:Dynamic) {}
+    }
+
+    return !external;
+  }
+
+  /** `PlayState.noteStyle` is private in this engine build. */
+  function isModSong(state:PlayState):Bool
+  {
+    if (state == modState) return modSong;
+
+    modState = state;
+    modSong = modSongOf(state);
+    return modSong;
+  }
+
+  function modSongOf(state:PlayState):Bool
+  {
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var styleId:Dynamic = null;
+    try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+    return styleId == "bumfuzzle";
+  }
+
+  function centre(state:PlayState):Void
+  {
+    var player:Dynamic = null;
+    var opponent:Dynamic = null;
+    try { player = state.playerStrumline; } catch (e:Dynamic) {}
+    try { opponent = state.opponentStrumline; } catch (e:Dynamic) {}
+    if (player == null || opponent == null) return;
+
+    var playerX:Float = 0;
+    var opponentX:Float = 0;
+    try
+    {
+      playerX = player.x;
+      opponentX = opponent.x;
+    }
+    catch (e:Dynamic) { return; }
+
+    // Nothing moved since the last solve, so the margins cannot have changed.
+    if (hasLayout && FlxG.width == lastWidth && playerX == lastPlayerX && opponentX == lastOpponentX) return;
+
+    var playerEdges:Array<Float> = receptorEdges(player, playerWidths);
+    var opponentEdges:Array<Float> = receptorEdges(opponent, opponentWidths);
+    if (playerEdges == null || opponentEdges == null) return;
+
+    var leftMargin:Float = opponentEdges[0];
+    var rightMargin:Float = FlxG.width - playerEdges[1];
+
+    // Moving both lines by this much makes the margins equal.
+    var shift:Float = (leftMargin - rightMargin) / 2;
+    if (shift <= -0.5 || shift >= 0.5)
+    {
+      try { opponent.x -= shift; } catch (e:Dynamic) {}
+      try { player.x -= shift; } catch (e:Dynamic) {}
+    }
+
+    // Remember where the lines ended up so the next frames can skip the
+    // measurement until something moves them again.
+    try
+    {
+      lastPlayerX = player.x;
+      lastOpponentX = opponent.x;
+    }
+    catch (e:Dynamic) { return; }
+
+    lastWidth = FlxG.width;
+    hasLayout = true;
+  }
+
+  /**
+   * The [left, right] bounds that one strumline's receptors occupy.
+   *
+   * The stable hitbox geometry is used and not whatever frame is on screen: the
+   * engine recentres every sprite inside its hitbox with `offset` and nudges
+   * that offset by 13px while a receptor plays its press or confirm animation,
+   * and those frames are also larger than the static one. Measuring the live
+   * drawn pixel would therefore make the whole strumlines jump sideways on
+   * every hit and come back when the animation ends.
+   */
+  function receptorEdges(strumline:Dynamic, widths:Array<Float>):Array<Float>
+  {
+    var group:Dynamic = null;
+    try { group = strumline.strumlineNotes; } catch (e:Dynamic) {}
+    if (group == null) return null;
+
+    var members:Array<Dynamic> = null;
+    try { members = group.members; } catch (e:Dynamic) {}
+    if (members == null) return null;
+
+    var left:Float = 0;
+    var right:Float = 0;
+    var found:Bool = false;
+
+    var index:Int = 0;
+    for (member in members)
+    {
+      var slot:Int = index % 4;
+      index++;
+
+      if (member == null) continue;
+
+      var x:Float = 0;
+      var width:Float = 0;
+      try
+      {
+        x = member.x;
+        width = member.width;
+      }
+      catch (e:Dynamic) { continue; }
+
+      if (widths[slot] <= 0) widths[slot] = width;
+      else if (width > 0 && width < widths[slot]) widths[slot] = width;
+
+      var drawLeft:Float = x;
+      var drawRight:Float = x + widths[slot];
+
+      if (!found)
+      {
+        left = drawLeft;
+        right = drawRight;
+        found = true;
+      }
+      else
+      {
+        if (drawLeft < left) left = drawLeft;
+        if (drawRight > right) right = drawRight;
+      }
+    }
+
+    if (!found) return null;
+    return [left, right];
+  }
+}

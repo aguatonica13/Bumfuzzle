@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="glerpbert.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="glerpbert0000" x="10" y="10" width="274" height="330"/>
+	<SubTexture name="glerpbert0001" x="10" y="10" width="274" height="330"/>
+	<SubTexture name="glerpbert0002" x="10" y="10" width="274" height="330"/>
+	<SubTexture name="glerpbert0003" x="294" y="10" width="274" height="330"/>
+	<SubTexture name="glerpbert0004" x="294" y="10" width="274" height="330"/>
+	<SubTexture name="glerpbert0005" x="294" y="10" width="274" height="330"/>
+</TextureAtlas>

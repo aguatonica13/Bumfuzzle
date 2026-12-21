@@ -1,0 +1,159 @@
+/*
+    Written by JugieNoob for the Healthbar+ mod
+    Mod Page: https://gamebanana.com/mods/612284
+    Mod Github: https://github.com/JugieNoob/V-Slice-Healthbar-Plus
+*/
+
+import flixel.util.FlxColor;
+import funkin.save.Save;
+import Std;
+
+
+class IconColourFinder
+{
+
+    public static function findIconColour(icon)
+    {
+        if (icon == null) return 0xFFFFFFFF;
+        if (icon.graphic == null || icon.graphic.bitmap == null) return 0xFFFFFFFF;
+
+        var method:Dynamic = null;
+        if (Save.instance != null && Save.instance.modOptions != null) method = Save.instance.modOptions["TimeBarIconColourMethod"];
+
+        if (method == "Slow")
+        {
+            return findIconColourNew(icon);
+        }
+
+        return findIconColourOld(icon);
+        
+
+    }
+
+
+    public static function findIconColourOld(icon)
+    {
+        var iconColour:Int = 0xFFFFFFFF;
+        var colorArray:Array<Int> = [];
+        var lightestColour = 0;
+        var ypos = 0;
+        var xpos = 0;
+        // Try to get the colours
+        if (icon.pixels == null) return 0xFFFFFFFF;
+        for (i in 0...30)
+        {			
+            iconColour = icon.pixels.getPixel(xpos,ypos);
+               
+            if (iconColour != 0 && !colorArray.contains(iconColour) && iconColour != 16777215)
+            {
+                colorArray.push(iconColour);
+            }
+            if (ypos < 50)
+            {
+                ypos += 5;
+            }
+            xpos += 5;
+        }
+        // Find the lightest colour
+        if (colorArray.length > 0)
+        {
+            for (i in 0...colorArray.length)
+            {
+                if (colorArray[i] > lightestColour)
+                {
+                    iconColour = colorArray[i];
+                    lightestColour = colorArray[i];
+                }
+            }
+
+        }
+        else
+        {
+            iconColour = 16777215;
+        }   
+
+
+        
+		return FlxColor.fromString("0xFF" + FlxColor.toHexString(iconColour, false));
+    }
+
+
+	    public static function findIconColourNew(icon)
+    {
+        var iconColour:Int = 0xFFFFFFFF;
+        var colorArray:Array<Int> = [];
+        var frequencyArray:Array<Dynamic> = [];
+        var winningArray:Array<Dynamic> = [];
+
+		// Lower = more detail
+		var detail:Int = 3;
+    
+        if (icon == null)
+        {
+            return 0xFFFFFFFF;
+        }
+
+        if (icon.graphic == null || icon.graphic.bitmap == null)
+        {
+            return 0xFFFFFFFF;
+        }
+
+		        for (i in 0...Std.int(Std.int(icon.width) / detail))
+		{
+			for (j in 0...Std.int(Std.int(icon.height) / detail))
+			{
+				var pixelColour = icon.graphic.bitmap.getPixel(i * detail, j * detail);
+				if (pixelColour != 0)
+				{
+					colorArray.push(pixelColour);
+				}
+			}
+		}
+		frequencyArray = [];
+
+		for (i in 0...colorArray.length)
+		{
+			var foundItem = false;
+			for (item in frequencyArray)
+			{
+				if (item[0] == colorArray[i])
+				{
+					item[1] += 1;
+					foundItem = true;
+				}
+			}
+
+			if (!foundItem)
+			{
+				frequencyArray.push([colorArray[i], 0]);
+			}
+			
+		
+		}
+
+        if (colorArray.length == 0 || frequencyArray.length == 0)
+        {
+            return 0xFFFFFFFF;
+        }
+
+		winningArray = frequencyArray[0];
+
+		for (i in 1...frequencyArray.length)
+		{
+			if (frequencyArray[i][1] > winningArray[1])
+			{
+				winningArray = frequencyArray[i];
+			}
+		}
+
+		iconColour = winningArray[0];
+        
+		// Clear all arrays after done
+		colorArray = [];
+		frequencyArray = [];
+		winningArray = [];
+
+		return FlxColor.fromString("0xFF" + FlxColor.toHexString(iconColour));
+    }
+}
+    

@@ -1,0 +1,92 @@
+{
+	"renderType": "sparrow",
+	"version": "1.0.1",
+	"offsets": [
+		0,
+		0
+	],
+	"danceEvery": 1,
+	"scale": 1.1,
+	"name": "Girlber",
+	"cameraOffsets": [
+		-570,
+		-1000
+	],
+	"flipX": false,
+	"isPixel": true,
+	"singTime": 4,
+	"startingAnimation": "danceRight",
+	"healthIcon": {
+		"id": "gf",
+		"isPixel": true
+	},
+	"assetPath": "characters/girlber",
+	"animations": [
+		{
+			"frameIndices": [],
+			"prefix": "Left",
+			"offsets": [
+				320,
+				133
+			],
+			"frameRate": 12,
+			"name": "singLEFT",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Down",
+			"offsets": [
+				270,
+				-5
+			],
+			"frameRate": 12,
+			"name": "singDOWN",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Up",
+			"offsets": [
+				406,
+				199
+			],
+			"frameRate": 12,
+			"name": "singUP",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Right",
+			"offsets": [
+				330,
+				146
+			],
+			"frameRate": 12,
+			"name": "singRIGHT",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Gfleft",
+			"offsets": [
+				400,
+				140
+			],
+			"frameRate": 12,
+			"name": "danceLeft",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Gfright",
+			"offsets": [
+				370,
+				140
+			],
+			"frameRate": 12,
+			"name": "danceRight",
+			"looped": false
+		}
+	]
+}

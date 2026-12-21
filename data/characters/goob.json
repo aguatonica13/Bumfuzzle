@@ -1,0 +1,111 @@
+{
+	"renderType": "sparrow",
+	"version": "1.0.1",
+	"offsets": [
+		0,
+		0
+	],
+	"danceEvery": 2,
+	"applyStageMatrix": false,
+	"scale": 1.2,
+	"name": "Goob",
+	"cameraOffsets": [
+		-150,
+		-190
+	],
+	"flipX": false,
+	"isPixel": true,
+	"singTime": 3.00000000000001,
+	"startingAnimation": "idle",
+	"healthIcon": {
+		"offsets": [
+			0,
+			0
+		],
+		"isPixel": false,
+		"shouldBop": true,
+		"scale": 1,
+		"id": "goob",
+		"flipX": false
+	},
+	"assetPath": "characters/goob",
+	"atlasSettings": {
+		"applyStageMatrix": false,
+		"swfMode": true,
+		"useRenderTexture": false,
+		"cacheOnLoad": false,
+		"filterQuality": 1
+	},
+	"animations": [
+		{
+			"offsets": [
+				468,
+				61
+			],
+			"frameIndices": [],
+			"prefix": "Left",
+			"animType": "framelabel",
+			"flipX": false,
+			"looped": false,
+			"name": "singLEFT",
+			"flipY": false,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				324,
+				96
+			],
+			"frameIndices": [],
+			"prefix": "Down",
+			"animType": "framelabel",
+			"flipX": false,
+			"looped": false,
+			"name": "singDOWN",
+			"flipY": false,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				325,
+				218
+			],
+			"frameIndices": [],
+			"prefix": "Up",
+			"animType": "framelabel",
+			"flipX": false,
+			"looped": false,
+			"name": "singUP",
+			"flipY": false,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				353,
+				93
+			],
+			"frameIndices": [],
+			"prefix": "Right",
+			"animType": "framelabel",
+			"flipX": false,
+			"looped": false,
+			"name": "singRIGHT",
+			"flipY": false,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				350,
+				111
+			],
+			"frameIndices": [],
+			"prefix": "Idle",
+			"animType": "framelabel",
+			"flipX": false,
+			"looped": false,
+			"name": "idle",
+			"flipY": false,
+			"frameRate": 12
+		}
+	]
+}

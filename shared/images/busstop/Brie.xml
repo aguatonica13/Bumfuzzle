@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Brie.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="Brie0000" x="10" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0001" x="10" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0002" x="10" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0003" x="10" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0004" x="609" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0005" x="609" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0006" x="609" y="10" width="589" height="778"/>
+	<SubTexture name="Brie0007" x="609" y="10" width="589" height="778"/>
+</TextureAtlas>

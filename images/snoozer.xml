@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="snoozer.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="snoozer0000" x="10" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0001" x="10" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0002" x="389" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0003" x="389" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0004" x="768" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0005" x="768" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0006" x="1147" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0007" x="1147" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0008" x="1526" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0009" x="1905" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0010" x="2284" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0011" x="2663" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0012" x="3042" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0013" x="3042" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0014" x="3421" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0015" x="3421" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0016" x="10" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0017" x="10" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0018" x="389" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0019" x="389" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0020" x="768" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0021" x="1147" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0022" x="1526" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0023" x="1147" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0024" x="1905" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0025" x="1905" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0026" x="2284" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0027" x="2284" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0028" x="2663" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0029" x="2663" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0030" x="3042" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0031" x="3421" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0032" x="10" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0033" x="389" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0034" x="389" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0035" x="389" y="424" width="369" height="404"/>
+	<SubTexture name="snoozer0036" x="768" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0037" x="768" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0038" x="1147" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0039" x="1147" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0040" x="1526" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0041" x="1526" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0042" x="2663" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0043" x="2663" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0044" x="3042" y="10" width="369" height="404"/>
+	<SubTexture name="snoozer0045" x="1905" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0046" x="2284" y="838" width="369" height="404"/>
+	<SubTexture name="snoozer0047" x="3421" y="424" width="369" height="404"/>
+</TextureAtlas>

@@ -1,0 +1,14 @@
+{
+  "title": "Bumfuzzle 2026",
+  "description": "A fun anniversary mod for Vs. Goober!",
+  "contributors": [
+    {
+      "name": "Agua Tonica",
+      "role": "The Porter of the Mod",
+      "url": "https://www.youtube.com/@aguatonica"
+    }
+  ],
+  "api_version": "0.8.0",
+  "mod_version": "1.5.0",
+  "license": "Apache-2.0"
+}

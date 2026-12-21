@@ -1,0 +1,324 @@
+{
+	"offsets": [
+		0,
+		0
+	],
+	"renderType": "sparrow",
+	"applyStageMatrix": false,
+	"death": {
+		"cameraOffsets": [
+			-300,
+			-90
+		]
+	},
+	"startingAnimation": "idle",
+	"healthIcon": {
+		"shouldBop": true,
+		"isPixel": false,
+		"offsets": [
+			0,
+			0
+		],
+		"scale": 1,
+		"flipX": false,
+		"id": "bfgoob"
+	},
+	"assetPath": "characters/Blabber",
+	"danceEvery": 2,
+	"version": "1.0.6",
+	"scale": 1.2,
+	"flipX": true,
+	"cameraOffsets": [
+		-220,
+		-70
+	],
+	"name": "Blabber",
+	"flipY": false,
+	"singTime": 3,
+	"isPixel": true,
+	"atlasSettings": {
+		"swfMode": true,
+		"applyStageMatrix": false,
+		"useRenderTexture": false,
+		"filterQuality": 1,
+		"cacheOnLoad": false
+	},
+	"animations": [
+		{
+			"offsets": [
+				-5,
+				0
+			],
+			"frameIndices": [],
+			"prefix": "Bfidle",
+			"flipX": false,
+			"looped": false,
+			"name": "idle",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				46,
+				3
+			],
+			"frameIndices": [],
+			"prefix": "Bfright",
+			"flipX": false,
+			"looped": false,
+			"name": "singLEFT",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				60,
+				-21
+			],
+			"frameIndices": [],
+			"prefix": "Bfdown",
+			"flipX": false,
+			"looped": false,
+			"name": "singDOWN",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-11,
+				18
+			],
+			"frameIndices": [],
+			"prefix": "Bfup",
+			"flipX": false,
+			"looped": false,
+			"name": "singUP",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-11,
+				5
+			],
+			"frameIndices": [],
+			"prefix": "Bfleft",
+			"flipX": false,
+			"looped": false,
+			"name": "singRIGHT",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-3,
+				-226
+			],
+			"frameIndices": [],
+			"prefix": "Bfmiss",
+			"flipX": false,
+			"looped": false,
+			"name": "singLEFTmiss",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-3,
+				-231
+			],
+			"frameIndices": [],
+			"prefix": "Bfmiss",
+			"flipX": false,
+			"looped": false,
+			"name": "singDOWNmiss",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-3,
+				-231
+			],
+			"frameIndices": [],
+			"prefix": "Bfmiss",
+			"flipX": false,
+			"looped": false,
+			"name": "singUPmiss",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-3,
+				-231
+			],
+			"frameIndices": [],
+			"prefix": "Bfmiss",
+			"flipX": false,
+			"looped": false,
+			"name": "singRIGHTmiss",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				-3,
+				5
+			],
+			"frameIndices": [],
+			"prefix": "BF HEY",
+			"flipX": false,
+			"looped": false,
+			"name": "hey",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 24
+		},
+		{
+			"offsets": [
+				14,
+				18
+			],
+			"frameIndices": [],
+			"prefix": "BF hit",
+			"flipX": false,
+			"looped": false,
+			"name": "hurt",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 24
+		},
+		{
+			"offsets": [
+				-4,
+				0
+			],
+			"frameIndices": [],
+			"prefix": "BF idle shaking",
+			"flipX": false,
+			"looped": true,
+			"name": "scared",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 24
+		},
+		{
+			"offsets": [
+				-10,
+				-16
+			],
+			"frameIndices": [],
+			"prefix": "boyfriend dodge",
+			"flipX": false,
+			"looped": false,
+			"name": "dodge",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 24
+		},
+		{
+			"offsets": [
+				294,
+				267
+			],
+			"frameIndices": [],
+			"prefix": "boyfriend attack",
+			"flipX": false,
+			"looped": false,
+			"name": "attack",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 24
+		},
+		{
+			"offsets": [
+				-40,
+				-40
+			],
+			"frameIndices": [],
+			"prefix": "bf pre attack",
+			"flipX": false,
+			"looped": false,
+			"name": "pre-attack",
+			"animType": "framelabel",
+			"flipY": false,
+			"assetPath": null,
+			"frameRate": 24
+		},
+		{
+			"offsets": [
+				500,
+				730
+			],
+			"fps": 12,
+			"frameIndices": [],
+			"prefix": "death",
+			"flipX": false,
+			"looped": false,
+			"name": "firstDeath",
+			"animType": "framelabel",
+			"loop": false,
+			"flipY": false,
+			"assetPath": "characters/blabberdead",
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				500,
+				730
+			],
+			"fps": 12,
+			"frameIndices": [],
+			"prefix": "loop",
+			"flipX": false,
+			"looped": true,
+			"name": "deathLoop",
+			"animType": "framelabel",
+			"loop": true,
+			"flipY": false,
+			"assetPath": "characters/blabberdead",
+			"frameRate": 12
+		},
+		{
+			"offsets": [
+				500,
+				730
+			],
+			"fps": 12,
+			"frameIndices": [],
+			"prefix": "conf",
+			"flipX": false,
+			"looped": false,
+			"name": "deathConfirm",
+			"animType": "framelabel",
+			"loop": false,
+			"flipY": false,
+			"assetPath": "characters/blabberdead",
+			"frameRate": 12
+		}
+	]
+}

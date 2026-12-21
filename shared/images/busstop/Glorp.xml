@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Glorp.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="Glorp0000" x="10" y="10" width="622" height="897"/>
+	<SubTexture name="Glorp0001" x="642" y="10" width="622" height="897"/>
+	<SubTexture name="Glorp0002" x="1274" y="10" width="622" height="897"/>
+	<SubTexture name="Glorp0003" x="10" y="917" width="622" height="897"/>
+	<SubTexture name="Glorp0004" x="642" y="917" width="622" height="897"/>
+	<SubTexture name="Glorp0005" x="1274" y="917" width="622" height="897"/>
+</TextureAtlas>

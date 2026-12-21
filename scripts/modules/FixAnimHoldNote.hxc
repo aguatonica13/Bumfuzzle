@@ -1,0 +1,128 @@
+import funkin.play.PlayState;
+import funkin.modding.module.Module;
+
+class FixAnimHoldNote extends Module
+{
+    var game:PlayState;
+    var songStarted:Bool = false;
+
+    public function new()
+    {
+        super("FixAnimHoldNote", 4);
+    }
+
+    function onSongStart(event)
+    {
+        game = PlayState.instance;
+        songStarted = game != null && isModSong(game);
+    }
+
+    /** The mod's own songs only (chart noteStyle "bumfuzzle"). */
+    function isModSong(state:PlayState):Bool
+    {
+        var chart:Dynamic = null;
+        try { chart = state.currentChart; } catch (e:Dynamic) {}
+        if (chart == null) return false;
+
+        var styleId:Dynamic = null;
+        try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+        return styleId == "bumfuzzle";
+    }
+
+    override function onStepHit(event)
+    {
+        game = PlayState.instance;
+        if (game == null) return;
+        if (songStarted == false) return;
+        if (!isModSong(game)) return;
+
+        super.onStepHit(event);
+
+        // The strumlines (and their note groups) are torn down before this
+        // module stops receiving step events, so every step of the chain is
+        // checked: a null here used to take the game down on the last step.
+        var opponentLine:Dynamic = game.opponentStrumline;
+        if (opponentLine != null && opponentLine.holdNotes != null && opponentLine.holdNotes.members != null)
+        {
+            for (holdNote in opponentLine.holdNotes.members)
+            {
+                if (holdNote == null || !holdNote.alive) continue;
+                if (holdNote.noteData == null) continue;
+
+                if (holdNote.hitNote && !holdNote.missedNote && holdNote.sustainLength > 0)
+                {
+                    var dad = (game.currentStage != null) ? game.currentStage.getDad() : null;
+                    if (dad != null && dad.isSinging())
+                    {
+                        dad.holdTimer = 0;
+                        onSustainNote(true, holdNote.noteData.kind, holdNote.noteData);
+                    }
+                }
+            }
+        }
+
+        var playerLine:Dynamic = game.playerStrumline;
+        if (playerLine != null && playerLine.holdNotes != null && playerLine.holdNotes.members != null)
+        {
+            for (holdNote in playerLine.holdNotes.members)
+            {
+                if (holdNote == null || !holdNote.alive) continue;
+                if (holdNote.noteData == null) continue;
+
+                if (holdNote.hitNote && !holdNote.missedNote && holdNote.sustainLength > 0)
+                {
+                    var bf = (game.currentStage != null) ? game.currentStage.getBoyfriend() : null;
+                    if (bf != null && bf.isSinging())
+                    {
+                        bf.holdTimer = 0;
+                        onSustainNote(false, holdNote.noteData.kind, holdNote.noteData);
+                    }
+                }
+            }
+        }
+    }
+
+    function onSongRetry(e)
+    {
+        game = null;
+        songStarted = false;
+    }
+
+    function onDestroy()
+    {
+        game = null;
+        songStarted = false;
+    }
+
+    function onNoteHit(e:Dynamic)
+    {
+        game = PlayState.instance;
+        super.onNoteHit(e);
+
+        if (game == null) return;
+    }
+
+    function onSustainNote(isOpponent, type, holdNoteData)
+    {
+        if (game == null || game.currentStage == null || holdNoteData == null) return;
+
+        var direction = holdNoteData.getDirection();
+
+        if (isOpponent)
+        {
+            if (type == null || type == 'Glitch Note')
+            {
+                var dad = game.currentStage.getDad();
+                if (dad != null) dad.playSingAnimation(direction, false);
+            }
+        }
+        else
+        {
+            if (type == null)
+            {
+                var bf = game.currentStage.getBoyfriend();
+                if (bf != null) bf.playSingAnimation(direction, false);
+            }
+        }
+    }
+}

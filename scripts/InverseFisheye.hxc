@@ -1,0 +1,130 @@
+// Port of bumfuzzle15/scripts/inverseFisheye.lua (P-Slice) to V-Slice HScript.
+//
+// Reproduces the original exactly:
+//  - shaders/inverseFisheye.frag is byte-identical to the original mod's file,
+//    so the curvature itself (strength 0.13) is the same;
+//  - the original is a script inside the bumfuzzle15 mod, so the lens only ever
+//    shows up in that mod's songs (Bumfuzzle and Dogsong) - both of them have
+//    it, every other song of the game is left untouched like in the original;
+//  - it is attached in onCreatePost, i.e. as soon as the play state exists, so
+//    the effect is on from the first frame instead of popping in with the
+//    countdown;
+//  - it is applied to the game camera only (camGame), exactly like
+//    `game.camGame.setFilters([new ShaderFilter(s)])`, leaving the HUD flat.
+//
+// V-Slice swaps states and can reset a camera's filter list, so the filter is
+// re-attached if it ever goes missing while the song is running.
+
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.Paths;
+import flixel.addons.display.FlxRuntimeShader;
+import openfl.filters.ShaderFilter;
+import openfl.utils.Assets;
+
+class BumfuzzleInverseFisheye extends Module
+{
+  // The original's `local strength = 0.13`.
+  var strength:Float = 0.13;
+
+  var shader:FlxRuntimeShader = null;
+  var owner:Dynamic = null;
+  var installed:Bool = false;
+
+  // isModSong() runs every frame; the chart check is cached per play state.
+  var modState:Dynamic = null;
+  var modSong:Bool = false;
+
+  public function new()
+  {
+    super("BumfuzzleInverseFisheye", 3, {state:PlayState});
+  }
+
+  /** Same moment as the lua's onCreatePost: once the play state is ready. */
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    installed = false;
+    apply();
+  }
+
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+    apply();
+  }
+
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    var state = PlayState.instance;
+    if (state == null || state.camGame == null) return;
+
+    var filters:Dynamic = null;
+    try { filters = state.camGame.filters; } catch (e:Dynamic) { return; }
+
+    if (!isModSong(state))
+    {
+      // The mod's lua only runs inside the mod: no lens anywhere else.
+      if (installed && filters != null && filters.length > 0)
+      {
+        try { state.camGame.filters = []; } catch (e:Dynamic) {}
+      }
+      installed = false;
+      owner = null;
+      return;
+    }
+
+    if (state != owner) return;
+
+    // The camera lost the panorama (state swap, resolution change, another
+    // script replacing the filter list): put it back.
+    if (filters == null || filters.length == 0) apply();
+  }
+
+  /** The mod's own songs only (chart noteStyle "bumfuzzle"). */
+  function isModSong(state:PlayState):Bool
+  {
+    if (state == modState) return modSong;
+
+    modState = state;
+    modSong = modSongOf(state);
+    return modSong;
+  }
+
+  function modSongOf(state:PlayState):Bool
+  {
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var styleId:Dynamic = null;
+    try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+    return styleId == "bumfuzzle";
+  }
+
+  function apply():Void
+  {
+    var state = PlayState.instance;
+    if (state == null || state.camGame == null) return;
+    if (!isModSong(state)) return;
+
+    try
+    {
+      var source:String = Assets.getText(Paths.frag("inverseFisheye"));
+      if (source == null || source.length == 0) return;
+
+      if (shader == null)
+      {
+        shader = new FlxRuntimeShader(source);
+        shader.setFloat("strength", strength);
+      }
+
+      state.camGame.filters = [new ShaderFilter(shader)];
+      installed = true;
+      owner = state;
+    }
+    catch (e:Dynamic) {}
+  }
+}

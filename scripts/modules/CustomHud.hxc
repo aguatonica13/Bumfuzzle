@@ -1,0 +1,1380 @@
+// Port of bumfuzzle15/scripts/customHud.lua (P-Slice) to V-Slice HScript.
+//
+// The original throws the engine HUD away and draws its own little screen: a
+// 261x209 MS-Paint panel at (70, 470) with two icon windows, a slanted
+// two-colour health fill (shaders/healthFill.frag, slant 0.1), the combo count
+// and a "Score: .. | Misses: .." line. On top of that, every opponent note the
+// opponent sings drains the player's health a little (0.015 per note, never
+// below 0.1), which is the mod's "opponent health drain". Game over fades the
+// stage background from white to black over two seconds.
+//
+// Everything below mirrors customHud.lua:
+//   barX, barY            = 70, 470
+//   hbFill / hbFrame      = healthbarFill / healthbar on the HUD
+//   slope                 = slant 0.1, split = 1 - health / 2
+//   leftCol / rightCol    = opponent / player healthbar_colors
+//   hbCombo               = combo, 32px MS_PAIN, centered, 100px wide
+//   hbScore               = "Score: N | Misses: M", 20px MS_PAIN, 261px wide
+//   icons                 = iconP2 at barX-95, iconP1 at barX+206, y = barY+51
+//   opponentNoteHit       = health -= 0.015 (floor 0.1)
+//   goodNoteHit           = combo text pops
+//   onGameOverStart       = deathFade (white -> black, 2s)
+//
+// Only the mod's songs get it (note style bumfuzzle), like the other ported
+// scripts, so the base game HUD is left alone.
+
+import Reflect;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.play.GameOverSubState;
+import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.Conductor;
+import funkin.Highscore;
+import funkin.Paths;
+import funkin.Preferences;
+import funkin.graphics.FunkinSprite;
+import flixel.FlxG;
+import flixel.FlxObject;
+import flixel.math.FlxPoint;
+import flixel.FlxCameraFollowStyle;
+import flixel.text.FlxText;
+import flixel.text.FlxTextBorderStyle;
+import flixel.addons.display.FlxRuntimeShader;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.util.FlxColor;
+import openfl.utils.Assets;
+
+class BumfuzzleCustomHud extends Module
+{
+  // customHud.lua layout.
+  var barX:Float = 70;
+  var barY:Float = 470;
+
+  // customHud.lua drain: local drain, drainFloor = 0.015, 0.1
+  var drainAmount:Float = 0.015;
+  var drainFloor:Float = 0.1;
+
+  // customHud.lua's deathFade: local deathTime = 2
+  var deathTime:Float = 2;
+
+  // Game over character swap (gameOverChar: blabberdeath).
+  var deathChar:Dynamic = null;
+  var liveBf:Dynamic = null;
+  var deathState:PlayState = null;
+
+  // P-Slice's GameOverSubstate: white death fade, camera left on the song's
+  // own zoom (it never writes FlxG.camera.zoom).
+  var overState:GameOverSubState = null;
+  var overFlash:Dynamic = null;
+  var overTween:FlxTween = null;
+  var overFollow:FlxObject = null;
+  var overZoom:Float = 1;
+
+  var fill:FunkinSprite = null;
+  var frame:FunkinSprite = null;
+  var comboText:FlxText = null;
+  var scoreText:FlxText = null;
+  var fillShader:FlxRuntimeShader = null;
+
+  /** Above the time bar (TimeBar.hxc uses 1001-1005), so the icons stay visible. */
+  var ICON_Z_INDEX:Int = 882;
+
+  var owner:Dynamic = null;
+  var hooked:Bool = false;
+  var warned:Bool = false;
+
+  // A state change has started: the song is being left. Nothing may be rebuilt
+  // during that, or the HUD (and the white stage background) would be painted
+  // again after teardown and leak into the menu that comes next.
+  var closing:Bool = false;
+
+  // The white stage camera from goobin.lua and Subtleflash.lua. It is painted
+  // here (instead of by the stage) so it only exists while a Bumfuzzle play
+  // state runs and the menu cameras get their own colour back afterwards.
+  var stageBgSaved:Bool = false;
+  var stageBgColor:Int = 0xFF000000;
+  var stageBgCam:Dynamic = null;
+
+  var lastSplit:Float = -1;
+  var lastCombo:Int = -1;
+  var lastScore:Int = -1;
+  var lastMisses:Int = -1;
+  var lastLeftId:String = "";
+  var lastRightId:String = "";
+
+  // Resolved once per play state instead of through reflection every frame.
+  var vanillaScore:Dynamic = null;
+
+  // playbackRate, refreshed on the beat instead of every frame.
+  var playback:Float = 1.0;
+
+  var fadeRunning:Bool = false;
+  var fadeDriver:FlxObject = null;
+  var fadeTween:FlxTween = null;
+
+  // customHud.lua's pop(): judgement sprites already placed this run.
+  var placedRatings:Array<Dynamic> = [];
+
+  // P-Slice's PlayState.beatHit + updateIconsScale icon pop.
+  var iconBop:Float = 1;
+  var lastBeat:Int = -1;
+
+  public function new()
+  {
+    super("BumfuzzleCustomHud", 4);
+  }
+
+  override function onStateChangeBegin(event)
+  {
+    super.onStateChangeBegin(event);
+    closing = true;
+    teardown();
+  }
+
+
+  /** customHud.lua's onCreatePost: the HUD exists as soon as the song starts. */
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    closing = false;
+
+    // The MS-Paint HUD only exists on the mod's own songs (Bumfuzzle and
+    // Dogsong, which share the note style). Every other song keeps the game's
+    // normal HUD, so anything left over is dropped here.
+    var state = PlayState.instance;
+    if (state == null || !isModSong(state))
+    {
+      teardown();
+      return;
+    }
+
+    build();
+  }
+
+  override function onCountdownStart(event)
+  {
+    super.onCountdownStart(event);
+    resetDeathFade(PlayState.instance);
+    build();
+  }
+
+  /** Safety net for a build that ran before the play state was ready. */
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    if (closing) return;
+
+    var state = PlayState.instance;
+    if (state != null && state != owner) build();
+  }
+
+  override function onSongRetry(event)
+  {
+    super.onSongRetry(event);
+    // The song's gameOverSound override only lasts for the death.
+    try { GameOverSubState.blueBallSuffix = ""; } catch (e:Dynamic) {}
+    endGameOverVisuals();
+    // The game over state re-adds whatever is in the stage's bf slot, so put
+    // the real player back before the song restarts.
+    restorePlayerCharacter(PlayState.instance);
+    // The game over fade leaves camGame.bgColor black; put it back so a retry
+    // does not come back with a black stage.
+    resetDeathFade(PlayState.instance);
+    iconBop = 1;
+    lastBeat = -1;
+    lastCombo = -1;
+    lastScore = -1;
+    lastMisses = -1;
+    lastSplit = -1;
+    placedRatings = [];
+  }
+
+  /** Undoes deathFade(): stops the fade and restores the stage background. */
+  function resetDeathFade(state:PlayState):Void
+  {
+    // Whether a death fade actually ran. Painting the camera white when there
+    // was no death would hand applyStageBackground() a white "original" colour
+    // to save, and the menu would then be restored to white after the song.
+    var faded:Bool = fadeRunning || fadeTween != null;
+
+    if (fadeTween != null)
+    {
+      try { fadeTween.cancel(); } catch (e:Dynamic) {}
+      fadeTween = null;
+    }
+    fadeDriver = null;
+    fadeRunning = false;
+
+    if (state == null) return;
+    if (!faded) return;
+
+    // Only Bumfuzzle has the white stage camera; a retry of any other song
+    // must not paint it white.
+    if (!isModSong(state)) return;
+
+    var cam:Dynamic = null;
+    try { cam = state.camGame; } catch (e:Dynamic) {}
+    if (cam != null)
+    {
+      try { cam.bgColor = 0xFFFFFFFF; } catch (e:Dynamic) {}
+    }
+  }
+
+  /** The lua's opponentNoteHit: the opponent singing drains the player. */
+  function onNoteHit(event)
+  {
+    var state = PlayState.instance;
+    if (state == null || state != owner) return;
+    if (!isModSong(state)) return;
+
+    var note:Dynamic = null;
+    try { note = event.note; } catch (e:Dynamic) {}
+
+    if (!isOpponentNote(state, note))
+    {
+      // customHud.lua's goodNoteHit only pops the combo text, and only for
+      // non-sustain notes. The judgement sprite the engine spawns is the only
+      // reliable "this was a real (non-sustain) hit" signal, so the pop lives
+      // in updateRatingPopups instead.
+      return;
+    }
+
+    var hp:Float = state.health;
+    if (hp > drainFloor)
+    {
+      state.health = Math.max(hp - drainAmount, drainFloor);
+    }
+  }
+
+  /** customHud.lua's onGameOverStart: runHaxeFunction('deathFade', {2}). */
+  function onGameOver(event)
+  {
+    var state = PlayState.instance;
+    if (state == null || state != owner) return;
+    if (!isModSong(state)) return;
+
+    var song:String = songKey(state);
+
+    // P-Slice's GameOverSubstate.resetVariables(): the song's gameOverSound
+    // replaces fnf_loss_sfx. bumfuzzle.json sets "blabberdie"; dogsong.json
+    // has none, so it keeps the default.
+    try { GameOverSubState.blueBallSuffix = (song == "bumfuzzle") ? "-blabberdie" : ""; }
+    catch (e:Dynamic) {}
+
+    deathFade(state);
+    swapDeathCharacter(state, song);
+  }
+
+  /**
+   * The original mod's chart sets `gameOverChar: "blabberdeath"`, so the game
+   * over screen shows characters/blabberdead (scale 1, animation offsets
+   * [37, 11]) instead of Blabber. V-Slice has no gameOverChar setting: its
+   * GameOverSubState pops whatever sits in the stage's `bf` slot, so put the
+   * death character there right before the substate opens.
+   */
+  function swapDeathCharacter(state:PlayState, song:String):Void
+  {
+    if (state == null || state.currentStage == null) return;
+
+    // P-Slice's characterName: SONG.gameOverChar when the chart sets one
+    // (bumfuzzle.json: "blabberdeath"), otherwise the engine default "bf-dead".
+    var charId:String = "";
+    var offsetX:Float = 0;
+    var offsetY:Float = 0;
+
+    if (song == "bumfuzzle")
+    {
+      charId = "blabberdeath";
+      // blabberdeath position [-350,-230] - blabber position [100,460]
+      offsetX = -450;
+      offsetY = -690;
+    }
+    else if (song == "dogsong")
+    {
+      charId = "bfdead";
+      // bf-dead position [0,350] - boyboy position [0,310]
+      offsetX = 0;
+      offsetY = 40;
+    }
+
+    if (charId == "") return;
+
+    var stage:Dynamic = state.currentStage;
+    var bf:Dynamic = null;
+    try { bf = stage.getBoyfriend(); } catch (e:Dynamic) {}
+    if (bf == null) return;
+
+    var death:Dynamic = null;
+    try { death = CharacterDataParser.fetchCharacter(charId, true); }
+    catch (e:Dynamic) { trace("CustomHud: could not build " + charId + ": " + e); }
+    if (death == null) return;
+
+    try
+    {
+      // P-Slice's GameOverSubstate: the death character is placed at the
+      // player's position plus (its JSON position - the player's position).
+      var deathX:Float = bf.x + offsetX;
+      var deathY:Float = bf.y + offsetY;
+      var bfType:Dynamic = bf.characterType;
+
+      stage.remove(bf);
+      stage.addCharacter(death, bfType);
+
+      // The original's GameOverSubstate builds the corpse as a brand-new
+      // character in the substate itself, so the stage's drop shadow shader
+      // (DropShadowCustom.lua only touches game.boyfriend/dad/gf) never gets
+      // onto it. Adding it through the stage's bf slot here would hand it the
+      // shader, so take it back off.
+      try { Reflect.setField(death, "shader", null); } catch (e:Dynamic) {}
+
+      death.originalPosition.set(deathX, deathY);
+      death.x = deathX;
+      death.y = deathY;
+      death.resetCameraFocusPoint();
+
+      liveBf = bf;
+      deathChar = death;
+      deathState = state;
+    }
+    catch (e:Dynamic) { trace("CustomHud: death character swap failed: " + e); }
+  }
+
+  /** Puts the real player character back after a death, for the retry. */
+  function restorePlayerCharacter(state:PlayState):Void
+  {
+    if (deathChar == null || liveBf == null) return;
+
+    if (state == null || state != deathState || state.currentStage == null)
+    {
+      deathChar = null;
+      liveBf = null;
+      deathState = null;
+      return;
+    }
+
+    try
+    {
+      var stage:Dynamic = state.currentStage;
+      var bfType:Dynamic = liveBf.characterType;
+      stage.remove(deathChar);
+      stage.addCharacter(liveBf, bfType);
+    }
+    catch (e:Dynamic) { trace("CustomHud: could not restore blabber: " + e); }
+
+    deathChar = null;
+    liveBf = null;
+    deathState = null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Building
+  // ---------------------------------------------------------------------------
+
+  function isModSong(state:PlayState):Bool
+  {
+    // `PlayState.noteStyle` is private in this engine build; the publicly
+    // readable chart data carries the same id.
+    var chart:Dynamic = null;
+    try { chart = state.currentChart; } catch (e:Dynamic) {}
+    if (chart == null) return false;
+
+    var styleId:Dynamic = null;
+    try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+    return styleId == "bumfuzzle";
+  }
+
+  /** `Preferences.controlsScheme` only exists on mobile builds. */
+  function isMobileBuild():Bool
+  {
+    try { return Preferences.controlsScheme != null; }
+    catch (e:Dynamic) { return false; }
+  }
+
+  // The mobile controls handler is resolved once instead of on every frame.
+  var controlsHandler:Class<Dynamic> = null;
+  var controlsResolved:Bool = false;
+
+  /**
+   * Whether a keyboard or controller is driving the game.
+   *
+   * On mobile the engine switches to the desktop strumline layout as soon as
+   * one is used, so the MS Paint HUD has to go back to its desktop placement
+   * with it.
+   */
+  function hasExternalInput():Bool
+  {
+    var external:Bool = false;
+    try { external = FlxG.gamepads.numActiveGamepads > 0; } catch (e:Dynamic) {}
+
+    if (!controlsResolved)
+    {
+      controlsResolved = true;
+      try { controlsHandler = Type.resolveClass("funkin.mobile.input.ControlsHandler"); }
+      catch (e:Dynamic) {}
+    }
+
+    if (controlsHandler != null)
+    {
+      try
+      {
+        var value:Dynamic = Reflect.field(controlsHandler, "hasExternalInputDevice");
+        if (value == null) value = Reflect.getProperty(controlsHandler, "hasExternalInputDevice");
+        if (value != null) external = external || value;
+      }
+      catch (e:Dynamic) {}
+    }
+
+    return external;
+  }
+
+  /** Mobile placement only while the game is laid out the mobile way. */
+  function isMobileLayout():Bool
+  {
+    if (!isMobileBuild()) return false;
+    if (hasExternalInput()) return false;
+    return true;
+  }
+
+  /**
+   * Moves the panel between its mobile (top-left) and desktop (bottom-left)
+   * placements, e.g. when a controller is connected mid-song.
+   */
+  function updatePlacement():Void
+  {
+    var mobile:Bool = isMobileLayout();
+    var x:Float = mobile ? 105 : 70;
+    var y:Float = mobile ? 10 : 470;
+    if (x == barX && y == barY) return;
+
+    barX = x;
+    barY = y;
+
+    try { if (fill != null) fill.setPosition(barX, barY); } catch (e:Dynamic) {}
+    try { if (frame != null) frame.setPosition(barX, barY); } catch (e:Dynamic) {}
+    if (comboText != null)
+    {
+      comboText.x = barX + 105;
+      comboText.y = barY + 44;
+    }
+    if (scoreText != null)
+    {
+      scoreText.x = barX;
+      scoreText.y = barY + 214;
+    }
+  }
+
+  function build():Void
+  {
+    if (closing) return;
+
+    var state = PlayState.instance;
+    if (state == null || state.camHUD == null) return;
+    if (!isModSong(state)) return;
+
+    // On mobile the MS Paint bar moves to the top-left corner (unless a
+    // keyboard/controller has switched the game to the desktop layout). The
+    // health icons overhang the tube by 95px on the left and 206px on the
+    // right, so the tube is pushed right by the left overhang to keep the left
+    // icon on screen.
+    updatePlacement();
+
+    if (owner == state && fill != null)
+    {
+      applyStageBackground(state);
+      return;
+    }
+
+    teardown();
+    owner = state;
+
+    applyStageBackground(state);
+
+    try
+    {
+      hideVanilla(state);
+
+      fill = new FunkinSprite(barX, barY);
+      fill.loadTexture("HealthbarFill");
+      fill.antialiasing = false;
+      fill.scrollFactor.set(0, 0);
+      fill.cameras = [state.camHUD];
+      fill.zIndex = 880;
+
+      fillShader = makeFillShader();
+      if (fillShader != null) fill.shader = fillShader;
+
+      frame = new FunkinSprite(barX, barY);
+      frame.loadTexture("Healthbar");
+      frame.antialiasing = false;
+      frame.scrollFactor.set(0, 0);
+      frame.cameras = [state.camHUD];
+      frame.zIndex = 881;
+
+      comboText = makeText(barX + 105, barY + 44, 100, 32);
+      comboText.zIndex = 883;
+
+      scoreText = makeText(barX, barY + 214, 261, 20);
+      scoreText.zIndex = 884;
+
+      state.add(fill);
+      state.add(frame);
+      state.add(comboText);
+      state.add(scoreText);
+
+      state.refresh();
+    }
+    catch (e:Dynamic)
+    {
+      if (!warned)
+      {
+        warned = true;
+        trace('[Bumfuzzle] custom HUD could not be built: ' + e);
+      }
+    }
+
+    // The engine's own updateHealthBar() runs after the script update events, so
+    // the icons have to be laid out again once every update is done.
+    if (!hooked)
+    {
+      hooked = true;
+      try
+      {
+        var self:Dynamic = this;
+        FlxG.signals.postUpdate.add(function() { self.finishFrame(); });
+      }
+      catch (e:Dynamic)
+      {
+        hooked = false;
+      }
+    }
+
+    finishFrame();
+  }
+
+  function teardown():Void
+  {
+    if (overState != null) endGameOverVisuals();
+
+    restoreStageBackground();
+
+    owner = null;
+    fill = null;
+    frame = null;
+    comboText = null;
+    scoreText = null;
+    fillShader = null;
+    lastSplit = -1;
+    lastCombo = -1;
+    lastScore = -1;
+    lastMisses = -1;
+    lastLeftId = "";
+    lastRightId = "";
+    iconBop = 1;
+    lastBeat = -1;
+    playback = 1.0;
+    vanillaScore = null;
+    placedRatings = [];
+
+    if (fadeTween != null)
+    {
+      fadeTween.cancel();
+      fadeTween = null;
+    }
+    fadeDriver = null;
+    fadeRunning = false;
+  }
+
+  /** goobin.lua / Subtleflash.lua: the Bumfuzzle stage camera is white. */
+  function applyStageBackground(state:PlayState):Void
+  {
+    if (state == null) return;
+
+    var cam:Dynamic = null;
+    try { cam = state.camGame; } catch (e:Dynamic) {}
+    if (cam == null) return;
+
+    if (!stageBgSaved)
+    {
+      try
+      {
+        stageBgColor = cam.bgColor;
+        stageBgCam = cam;
+        stageBgSaved = true;
+      }
+      catch (e:Dynamic) {}
+    }
+
+    try { cam.bgColor = 0xFFFFFFFF; } catch (e:Dynamic) {}
+  }
+
+  /** Puts the menu camera colour back when the song (and its stage) is left. */
+  function restoreStageBackground():Void
+  {
+    if (!stageBgSaved) return;
+    stageBgSaved = false;
+
+    // Restore through the camera that was painted, not through
+    // `PlayState.instance`: on a state change the old state may already be
+    // gone, and the white would then leak into the menu behind it.
+    var cam:Dynamic = stageBgCam;
+    stageBgCam = null;
+    if (cam == null) return;
+
+    try { cam.bgColor = stageBgColor; } catch (e:Dynamic) {}
+  }
+
+  function makeFillShader():FlxRuntimeShader
+  {
+    var source:String = null;
+    try { source = Assets.getText(Paths.frag("healthFill")); } catch (e:Dynamic) { return null; }
+    if (source == null || source.length == 0) return null;
+
+    try
+    {
+      var white:Array<Float> = [1.0, 1.0, 1.0];
+      var sh:FlxRuntimeShader = new FlxRuntimeShader(source);
+      sh.setFloat("slant", 0.1);
+      sh.setFloat("split", 1);
+      sh.setFloatArray("leftCol", white);
+      sh.setFloatArray("rightCol", white);
+      return sh;
+    }
+    catch (e:Dynamic) {}
+
+    return null;
+  }
+
+  function makeText(x:Float, y:Float, width:Float, size:Int):FlxText
+  {
+    // Psych's makeLuaText hands the lua texts a white fill with a black
+    // outline, which is what keeps hbCombo/hbScore readable on the panel.
+    var text = new FlxText(x, y, width, "");
+    text.setFormat(Paths.font("MS_PAIN.ttf"), size, 0xFFFFFFFF, "center", FlxTextBorderStyle.OUTLINE, 0xFF000000);
+    text.borderSize = 2;
+    text.scrollFactor.set(0, 0);
+    text.cameras = [PlayState.instance.camHUD];
+    return text;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Per frame
+  // ---------------------------------------------------------------------------
+
+  function finishFrame():Void
+  {
+    // The death screen owns the camera and the background. postUpdate keeps
+    // running while the play state is paused by the substate, so drive the
+    // game over view from here.
+    var over:GameOverSubState = gameOverInstance();
+    if (over != null)
+    {
+      gameOverTick(over);
+      return;
+    }
+    if (overState != null) endGameOverVisuals();
+
+    var state = PlayState.instance;
+    if (state == null || state != owner) return;
+
+    try
+    {
+      hideVanilla(state);
+      updatePlacement();
+      updateFill(state);
+      updateColours(state);
+      updateTexts(state);
+      updateIconBop(state);
+      layoutIcons(state);
+      updateRatingPopups(state);
+      hideComboNumbers(state);
+    }
+    catch (e:Dynamic) {}
+  }
+
+  /** `scoreText` is private in PlayState, so it is read through reflection. */
+  function readField(obj:Dynamic, name:String):Dynamic
+  {
+    if (obj == null) return null;
+
+    var value:Dynamic = null;
+    try { value = Reflect.field(obj, name); } catch (e:Dynamic) {}
+    if (value != null) return value;
+    try { value = Reflect.getProperty(obj, name); } catch (e:Dynamic) {}
+    return value;
+  }
+
+  /** customHud.lua hides the engine's healthBar, scoreTxt and combo numbers. */
+  function hideVanilla(state:PlayState):Void
+  {
+    try { if (state.healthBar != null) state.healthBar.visible = false; } catch (e:Dynamic) {}
+    try { if (state.healthBarBG != null) state.healthBarBG.visible = false; } catch (e:Dynamic) {}
+
+    // The vanilla score text is created once per play state; keep the resolved
+    // reference instead of looking it up through reflection on every frame.
+    if (vanillaScore == null) vanillaScore = readField(state, "scoreText");
+    var score:Dynamic = vanillaScore;
+    if (score != null)
+    {
+      try { score.visible = false; } catch (e:Dynamic) {}
+    }
+  }
+
+  function updateFill(state:PlayState):Void
+  {
+    if (fillShader == null) return;
+
+    var hp:Float = Math.min(state.health / 2, 1);
+    if (hp < 0) hp = 0;
+
+    var split:Float = 1 - hp;
+    if (split == lastSplit) return;
+
+    lastSplit = split;
+    fillShader.setFloat("split", split);
+  }
+
+  /** leftCol = opponent healthbar_colors, rightCol = player healthbar_colors. */
+  function updateColours(state:PlayState):Void
+  {
+    if (fillShader == null) return;
+
+    // One try for both icons: each interpreted try/catch costs on low-end
+    // devices and this runs on every frame.
+    var leftId:String = "";
+    var rightId:String = "";
+    try
+    {
+      if (state.iconP2 != null) leftId = state.iconP2.characterId;
+      if (state.iconP1 != null) rightId = state.iconP1.characterId;
+    }
+    catch (e:Dynamic) {}
+
+    if (leftId == lastLeftId && rightId == lastRightId) return;
+
+    lastLeftId = leftId;
+    lastRightId = rightId;
+
+    fillShader.setFloatArray("leftCol", colourOf(leftId));
+    fillShader.setFloatArray("rightCol", colourOf(rightId));
+  }
+
+  /**
+   * Whether this note belongs to the opponent. V-Slice has no `mustPress` flag
+   * on NoteSprite, so the chart data is asked, with the opponent strumline as a
+   * fallback.
+   */
+  function isOpponentNote(state:PlayState, note:Dynamic):Bool
+  {
+    if (note == null) return false;
+
+    var data:Dynamic = null;
+    try { data = note.noteData; } catch (e:Dynamic) {}
+
+    if (data != null)
+    {
+      var mustHit:Dynamic = null;
+      try { mustHit = data.getMustHitNote(); } catch (e:Dynamic) {}
+      if (mustHit != null) return mustHit == false;
+    }
+
+    return belongsTo(state.opponentStrumline, note);
+  }
+
+  function belongsTo(strumline:Dynamic, note:Dynamic):Bool
+  {
+    if (strumline == null || note == null) return false;
+
+    var group:Dynamic = null;
+    try { group = strumline.notes; } catch (e:Dynamic) {}
+    if (group == null) return false;
+
+    var members:Array<Dynamic> = null;
+    try { members = group.members; } catch (e:Dynamic) {}
+    if (members == null) return false;
+
+    for (member in members)
+    {
+      if (member == note) return true;
+    }
+    return false;
+  }
+
+  function iconCharacterId(icon:Dynamic):String
+  {
+    if (icon == null) return "";
+
+    var id:String = "";
+    try { id = icon.characterId; } catch (e:Dynamic) {}
+    return id;
+  }
+
+  /**
+   * healthbar_colors from the original mod's character JSONs, normalised the
+   * same way customHud.lua's rgb() does (each channel / 255).
+   */
+  function colourOf(characterId:String):Array<Float>
+  {
+    switch (characterId)
+    {
+      case "goob":
+        return [153 / 255, 217 / 255, 234 / 255];
+      case "critter":
+        return [255 / 255, 145 / 255, 79 / 255];
+      case "blabber":
+      case "bfgoob":
+        return [0.0, 162 / 255, 232 / 255];
+      case "girlber":
+        return [165 / 255, 0.0, 77 / 255];
+      default:
+        return [49 / 255, 176 / 255, 209 / 255];
+    }
+  }
+
+  function updateTexts(state:PlayState):Void
+  {
+    var combo:Int = 0;
+    var score:Float = 0;
+    var misses:Int = 0;
+
+    // One try for the three reads instead of three separate try blocks per
+    // frame (interpreted try/catch is expensive on low-end devices).
+    try
+    {
+      combo = Highscore.tallies.combo;
+      score = state.songScore;
+      misses = Highscore.tallies.missed;
+    }
+    catch (e:Dynamic) {}
+
+    if (comboText != null && combo != lastCombo)
+    {
+      lastCombo = combo;
+      comboText.text = '' + combo;
+    }
+
+    if (scoreText != null)
+    {
+      var rounded:Int = Math.round(score);
+
+      if (rounded != lastScore || misses != lastMisses)
+      {
+        lastScore = rounded;
+        lastMisses = misses;
+        scoreText.text = "Score: " + rounded + " | Misses: " + misses;
+      }
+    }
+  }
+
+  /** customHud.lua's goodNoteHit -> runHaxeFunction('pop') combo scaling. */
+  function popCombo():Void
+  {
+    if (comboText == null) return;
+
+    try
+    {
+      FlxTween.cancelTweensOf(comboText.scale);
+      comboText.scale.set(1.3, 1.3);
+      FlxTween.tween(comboText.scale, {x: 1, y: 1}, 0.2, {ease: FlxEase.quadOut});
+    }
+    catch (e:Dynamic) {}
+  }
+
+  /**
+   * customHud.lua's pop(), which runs from goodNoteHit on every non-sustain
+   * player note:
+   *   var rx = (a.x + b.x + b.width) / 2;        // a = player strum 0, b = 3
+   *   var ry = below ? a.y + a.height + 10 : a.y - 10;
+   *   s.x = rx - s.width / 2;
+   *   s.y = below ? ry : ry - s.height;
+   *   popScale(s, s.scale.x, s.scale.y);         // x1.3 then 0.2s quadOut back
+   * Psych's Lua sets `downscroll` from ClientPrefs.data.downScroll, so the
+   * popup sits under the receptors on upscroll and above them on downscroll.
+   *
+   * The engine only creates a judgement sprite for a real (non-sustain) hit,
+   * which is exactly when the lua's pop() runs, so the newest sprite is the
+   * trigger. It keeps its Psych-style drift and fade (550 acceleration,
+   * 140-175 upward, 0-10 sideways, 0.2s alpha fade after one beat).
+   */
+  function updateRatingPopups(state:PlayState):Void
+  {
+    var group:Dynamic = null;
+    try { group = state.comboPopUps; } catch (e:Dynamic) {}
+    if (group == null) return;
+
+    var members:Array<Dynamic> = null;
+    try { members = group.members; } catch (e:Dynamic) {}
+    if (members == null) return;
+
+    // Usually there are no judgement sprites on screen; skip the pass entirely
+    // instead of allocating and looping every frame.
+    if (members.length == 0)
+    {
+      if (placedRatings.length != 0) placedRatings = [];
+      return;
+    }
+
+    var handled:Array<Dynamic> = [];
+
+    for (member in members)
+    {
+      if (member == null) continue;
+
+      // Judgement sprites are pushed at zIndex 1000 by PopUpStuff.
+      var index:Float = 0;
+      try { index = member.zIndex; } catch (e:Dynamic) {}
+      if (index != 1000) continue;
+
+      var placed:Bool = false;
+      for (old in placedRatings)
+      {
+        if (old == member) placed = true;
+      }
+
+      if (placed)
+      {
+        handled.push(member);
+        continue;
+      }
+
+      // Only mark it done once it actually landed, so a frame where the
+      // strumline is not readable yet is retried instead of skipped.
+      if (placeRating(state, member))
+      {
+        handled.push(member);
+        // The lua pops hbCombo in the same handler as the rating.
+        popCombo();
+      }
+    }
+
+    placedRatings = handled;
+  }
+
+  /** Puts a fresh judgement sprite where customHud.lua's pop() puts it. */
+  function placeRating(state:PlayState, rating:Dynamic):Bool
+  {
+    // The receptors, not the falling notes (`playerStrumline.notes`).
+    var strums:Dynamic = null;
+    try { strums = state.playerStrumline.strumlineNotes; }
+    catch (e:Dynamic)
+    {
+      try { strums = state.strumLineNotes; } catch (e2:Dynamic) {}
+    }
+    if (strums == null) return false;
+
+    var members:Array<Dynamic> = null;
+    try { members = strums.members; } catch (e:Dynamic) {}
+    if (members == null || members.length < 4) return false;
+
+    var first:Dynamic = members[0];
+    var last:Dynamic = members[3];
+    if (first == null || last == null) return false;
+
+    // customHud.lua's `local below = not downscroll`, where Psych's Lua
+    // exposes ClientPrefs.data.downScroll as `downscroll`.
+    var downscroll:Bool = false;
+    try { downscroll = state.playerStrumline.isDownscroll; } catch (e:Dynamic) {}
+
+    var rx:Float = (first.x + last.x + last.width) / 2;
+    var ry:Float = downscroll ? first.y - 10 : first.y + first.height + 10;
+
+    var base:Float = 1;
+    try { base = rating.scale.x; } catch (e:Dynamic) {}
+
+    try
+    {
+      rating.x = rx - rating.width / 2;
+      rating.y = downscroll ? ry - rating.height : ry;
+
+      FlxTween.cancelTweensOf(rating.scale);
+      rating.scale.set(base * 1.3, base * 1.3);
+      FlxTween.tween(rating.scale, {x: base, y: base}, 0.2, {ease: FlxEase.quadOut});
+      return true;
+    }
+    catch (e:Dynamic) {}
+
+    return false;
+  }
+
+  /** customHud.lua's `showComboNum = false`: only the judgement popups stay. */
+  function hideComboNumbers(state:PlayState):Void
+  {
+    var pops:Dynamic = state.comboPopUps;
+    if (pops == null) return;
+
+    var members:Array<Dynamic> = null;
+    try { members = pops.members; } catch (e:Dynamic) {}
+    if (members == null) return;
+
+    // Judgement sprites are pushed at zIndex 1000 by PopUpStuff, the combo
+    // number sprites keep the default zIndex. One try for the whole loop.
+    try
+    {
+      for (member in members)
+      {
+        if (member == null) continue;
+
+        if (member.zIndex != 1000) member.visible = false;
+      }
+    }
+    catch (e:Dynamic) {}
+  }
+
+  /**
+   * P-Slice's icon pop, from PlayState.beatHit and PlayState.updateIconsScale:
+   *   iconP1.scale.set(1.2, 1.2);  // both icons, every beat, whoever sings
+   *   var mult = FlxMath.lerp(1, iconP1.scale.x, Math.exp(-elapsed * 9 * playbackRate));
+   *   iconP1.scale.set(mult, mult);
+   * so the icons snap 20% larger and settle exponentially. V-Slice instead
+   * tweens the icon's width back linearly over ~175ms, which is what made the
+   * beat pop look wrong here.
+   */
+  function updateIconBop(state:PlayState):Void
+  {
+    var beat:Int = lastBeat;
+    try { beat = Conductor.instance.currentBeat; } catch (e:Dynamic) {}
+
+    if (beat != lastBeat)
+    {
+      lastBeat = beat;
+      iconBop = 1.2;
+
+      // playbackRate rarely changes; refresh it on the beat instead of reading
+      // it through reflection on every frame.
+      var raw:Dynamic = readField(state, "playbackRate");
+      if (raw != null) playback = raw;
+      if (playback <= 0) playback = 1.0;
+    }
+
+    var elapsed:Float = 0.0;
+    try { elapsed = FlxG.elapsed; } catch (e:Dynamic) {}
+
+    iconBop = 1 + (iconBop - 1) * Math.exp(-elapsed * 9 * playback);
+  }
+
+  /** Scale the icon the same way the engine's bop did, then pin it back down. */
+  function applyIconBop(icon:Dynamic):Void
+  {
+    if (icon == null) return;
+
+    // One try for the whole icon: this runs for both icons on every frame, and
+    // each interpreted try/catch costs on low-end devices.
+    try
+    {
+      // Stop the engine's own step bop from fighting ours.
+      var every:Int = icon.bopEvery;
+      if (every != 0)
+      {
+        icon.bopEvery = 0;
+
+        var tween:Dynamic = icon.bopTween;
+        if (tween != null) tween.cancel();
+      }
+
+      icon.scale.set(iconBop, iconBop);
+
+      // P-Slice's HealthIcon.updateHitbox() leaves the icon at its
+      // `iconOffsets` (0 for the 150px icons this mod uses) and scales around
+      // the frame's origin, so the icon swells in place around its centre.
+      // V-Slice's updateHitbox() re-centres `offset` instead, which makes the
+      // icon grow out of its top-left corner and look like it lunges.
+      icon.offset.set(0, 0);
+      icon.origin.set(icon.frameWidth * 0.5, icon.frameHeight * 0.5);
+    }
+    catch (e:Dynamic) {}
+  }
+
+  /** customHud.lua's onUpdatePost icon placement. */
+  function layoutIcons(state:PlayState):Void
+  {
+    var iconP1 = state.iconP1;
+    var iconP2 = state.iconP2;
+    var needsRefresh:Bool = false;
+
+    // The mod's health bar (fill 880, frame 881) has to draw behind the icons,
+    // while the combo/score texts (883/884) stay on top of them.
+    if (iconP2 != null)
+    {
+      applyIconBop(iconP2);
+      iconP2.x = barX - 95;
+      iconP2.y = barY + 51;
+      if (iconP2.zIndex != ICON_Z_INDEX)
+      {
+        iconP2.zIndex = ICON_Z_INDEX;
+        needsRefresh = true;
+      }
+    }
+    if (iconP1 != null)
+    {
+      applyIconBop(iconP1);
+      iconP1.x = barX + 206;
+      iconP1.y = barY + 51;
+      if (iconP1.zIndex != ICON_Z_INDEX)
+      {
+        iconP1.zIndex = ICON_Z_INDEX;
+        needsRefresh = true;
+      }
+    }
+
+    // zIndex alone does nothing in this engine build: the state's display list
+    // is only re-sorted (by zIndex) when refresh() is called, which is what
+    // TimeBar does after building the bar.
+    if (needsRefresh)
+    {
+      try { state.refresh(); }
+      catch (e:Dynamic) { trace('CustomHud: icon refresh failed: ' + e); }
+    }
+  }
+
+  /**
+   * customHud.lua's deathFade(): the camera background goes from white to black
+   * over two seconds when the player dies.
+   */
+  function deathFade(state:PlayState):Void
+  {
+    if (fadeRunning || state.camGame == null) return;
+    fadeRunning = true;
+
+    try
+    {
+      fadeDriver = new FlxObject(0, 0);
+      fadeDriver.x = 0;
+
+      var cam:Dynamic = state.camGame;
+      fadeTween = FlxTween.tween(fadeDriver, {x: 1}, deathTime, {
+        ease: FlxEase.quadOut,
+        onUpdate: function(twn:FlxTween)
+        {
+          var t:Float = fadeDriver.x;
+          cam.bgColor = FlxColor.interpolate(0xFFFFFFFF, 0xFF000000, t);
+        },
+        onComplete: function(twn:FlxTween)
+        {
+          cam.bgColor = 0xFF000000;
+        }
+      });
+    }
+    catch (e:Dynamic)
+    {
+      fadeRunning = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // P-Slice's game over screen
+  // ---------------------------------------------------------------------------
+
+  /** Lowercase song id, used for the song's game over settings. */
+  function songKey(state:PlayState):String
+  {
+    var meta:Dynamic = null;
+    try { meta = state.currentChart; } catch (e:Dynamic) {}
+
+    var name:Dynamic = null;
+    if (meta != null)
+    {
+      try { name = meta.songName; } catch (e:Dynamic) {}
+    }
+    if (name == null) return "";
+
+    return ("" + name).toLowerCase();
+  }
+
+  function gameOverInstance():GameOverSubState
+  {
+    var over:GameOverSubState = null;
+    try { over = GameOverSubState.instance; } catch (e:Dynamic) {}
+    return over;
+  }
+
+  /** P-Slice's GameOverSubstate.create: white background, camera on the body. */
+  function beginGameOver(over:GameOverSubState):Void
+  {
+    overState = over;
+
+    // P-Slice's GameOverSubstate never touches the camera zoom, so the death
+    // screen stays on whatever zoom the song had at the last frame it ran.
+    try { overZoom = FlxG.camera.zoom; } catch (e:Dynamic) {}
+
+    var state = PlayState.instance;
+    if (state != null && state.camHUD != null)
+    {
+      // P-Slice stops drawing the play state, so the HUD is gone on death.
+      try { state.camHUD.visible = false; } catch (e:Dynamic) {}
+    }
+
+    // customHud.lua's deathFade: the death screen starts white and fades to
+    // black over two seconds. V-Slice already covers the stage with an opaque
+    // sprite, so turn that cover white and fade it back to black with the lua's
+    // timing (FlxTween.color, linear).
+    try
+    {
+      // The full-screen cover is the one huge sprite in the substate.
+      var bg:Dynamic = null;
+      if (over.members != null)
+      {
+        for (member in over.members)
+        {
+          if (member == null) continue;
+
+          var w:Float = 0;
+          var h:Float = 0;
+          var sfx:Float = 1;
+          var sfy:Float = 1;
+          try
+          {
+            w = member.width;
+            h = member.height;
+            sfx = member.scrollFactor.x;
+            sfy = member.scrollFactor.y;
+          }
+          catch (e:Dynamic) {}
+
+          // The cover is the full-screen sprite pinned to the camera; the death
+          // character can be bigger than the screen but scrolls with the world.
+          if (w >= 1000 && h >= 700 && sfx == 0 && sfy == 0) bg = member;
+        }
+      }
+
+      if (bg != null)
+      {
+        Reflect.callMethod(bg, Reflect.field(bg, "makeSolidColor"), [2560, 1440, 0xFFFFFFFF]);
+        Reflect.setProperty(bg, "color", 0xFFFFFFFF);
+
+        var scroll:Dynamic = Reflect.field(bg, "scrollFactor");
+        if (scroll != null) Reflect.callMethod(scroll, Reflect.field(scroll, "set"), [0, 0]);
+
+        Reflect.callMethod(bg, Reflect.field(bg, "screenCenter"), []);
+
+        overFlash = bg;
+        overTween = FlxTween.color(bg, deathTime, 0xFFFFFFFF, 0xFF000000, {ease: FlxEase.linear});
+      }
+    }
+    catch (e:Dynamic) { trace("CustomHud: death flash failed: " + e); }
+
+    // P-Slice's GameOverSubstate.create:
+    //   FlxG.camera.scroll.set();  FlxG.camera.target = null;
+    //   boyfriend.playAnim('firstDeath');
+    //   camFollow.setPosition(boyfriend.getGraphicMidpoint().x + boyfriend.cameraPosition[0],
+    //                         boyfriend.getGraphicMidpoint().y + boyfriend.cameraPosition[1]);
+    //   FlxG.camera.focusOn(scroll + width / 2, scroll + height / 2);
+    //   FlxG.camera.follow(camFollow, LOCKON, 0.01);
+    // The focus point is written once, from the corpse's midpoint plus its own
+    // camera_position (blabberdeath -300/-90, bf-dead 0/0), and the camera
+    // starts on the middle of the screen, then drifts onto the corpse with the
+    // substate's slow 0.01 lockon.
+    try
+    {
+      FlxG.camera.scroll.set(0, 0);
+      FlxG.camera.target = null;
+
+      overFollow = new FlxObject(0, 0, 1, 1);
+
+      var body:Dynamic = deathChar;
+      if (body != null)
+      {
+        var offX:Float = 0;
+        var offY:Float = 0;
+        try
+        {
+          var offsets:Dynamic = Reflect.field(body, "cameraOffsets");
+          if (offsets == null) offsets = body.getDeathCameraOffsets();
+          if (offsets != null)
+          {
+            offX = offsets[0];
+            offY = offsets[1];
+          }
+        }
+        catch (e:Dynamic) {}
+
+        overFollow.x = body.x + body.width / 2 + offX;
+        overFollow.y = body.y + body.height / 2 + offY;
+      }
+      else
+      {
+        overFollow.x = FlxG.camera.scroll.x + FlxG.camera.width / 2;
+        overFollow.y = FlxG.camera.scroll.y + FlxG.camera.height / 2;
+      }
+
+      over.add(overFollow);
+
+      FlxG.camera.focusOn(new FlxPoint(FlxG.camera.scroll.x + FlxG.camera.width / 2,
+        FlxG.camera.scroll.y + FlxG.camera.height / 2));
+      FlxG.camera.follow(overFollow, FlxCameraFollowStyle.LOCKON, 0.01);
+    }
+    catch (e:Dynamic) { trace("CustomHud: death camera failed: " + e); }
+  }
+
+  function gameOverTick(over:GameOverSubState):Void
+  {
+    if (over != overState) beginGameOver(over);
+
+    // P-Slice's PlayState.update keeps running underneath the game over
+    // substate, so the stage camera goes on decaying towards the stage's default
+    // zoom (busstop/goobin 0.6) instead of freezing, and the substate itself
+    // never writes the zoom. V-Slice stops the camera while a substate is open,
+    // so run the same decay here.
+    try
+    {
+      var state = PlayState.instance;
+
+      var base:Float = overZoom;
+      if (state != null)
+      {
+        try { base = state.currentCameraZoom; } catch (e:Dynamic) {}
+      }
+      if (base <= 0) base = overZoom;
+
+      var elapsed:Float = 0.0;
+      try { elapsed = FlxG.elapsed; } catch (e:Dynamic) {}
+
+      var speed:Float = 1.0;
+      if (state != null)
+      {
+        var raw:Dynamic = readField(state, "playbackRate");
+        if (raw != null) speed = raw;
+      }
+      if (speed <= 0) speed = 1.0;
+
+      overZoom = base + (overZoom - base) * Math.exp(-elapsed * 3.125 * speed);
+      FlxG.camera.zoom = overZoom;
+    }
+    catch (e:Dynamic) {}
+
+    // The substate's cover was sized for 1x, so it would leave bands of the
+    // stage showing on a zoomed-out camera; scale it to keep covering the view.
+    if (overFlash != null)
+    {
+      try
+      {
+        overFlash.x = 0;
+        overFlash.y = 0;
+
+        var cover:Float = (overZoom > 0) ? 1 / overZoom : 1;
+        overFlash.scale.set(cover, cover);
+      }
+      catch (e:Dynamic) {}
+    }
+  }
+
+  function endGameOverVisuals():Void
+  {
+    overState = null;
+    overFlash = null;
+    overFollow = null;
+    overZoom = 1;
+
+    if (overTween != null)
+    {
+      try { overTween.cancel(); } catch (e:Dynamic) {}
+      overTween = null;
+    }
+
+    var state = PlayState.instance;
+    if (state != null && state.camHUD != null)
+    {
+      try { state.camHUD.visible = true; } catch (e:Dynamic) {}
+    }
+  }
+}

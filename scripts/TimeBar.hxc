@@ -1,0 +1,341 @@
+import Reflect;
+import funkin.play.PlayState;
+import funkin.modding.module.Module;
+import funkin.Paths;
+import funkin.Preferences;
+import flixel.FlxSprite;
+import funkin.Conductor;
+import flixel.FlxG;
+import flixel.text.FlxText;
+import flixel.ui.FlxBar;
+import flixel.ui.FlxBar.FlxBarFillDirection;
+import flixel.util.FlxStringUtil;
+import flixel.text.FlxTextBorderStyle;
+
+class TimeBar extends Module {
+
+    var songPercentage:Float;
+
+    var timeBarBG:FlxSprite;
+    var timeBarOV:FlxSprite;
+    var timeBar:FlxBar;
+    var timeBarEmptyColour = 0xFF000000;
+    var timeBarFillColour = 0xFFFFFFFF;
+
+    var timeText:FlxText;
+    var timeTextColour = 0xFFFFFFFF;
+    var timeTextOutlineColour = 0xFF000000;
+
+    var barActive:Bool = false;
+    var barOwner:Dynamic = null;
+
+    // Last second shown by the time text; the string is only rebuilt when it
+    // changes instead of every frame.
+    var lastShownSecond:Int = -2147483647;
+
+    // Current mobile/desktop placement, so a keyboard or controller connected
+    // mid-song can move the bar to its desktop spot.
+    var barMobile:Bool = false;
+    var barMobileSet:Bool = false;
+
+    /* The TimeBar options were removed from the options menu, so the bar always
+       uses the mod's original settings: the wide bar graphic, white fill, top-left
+       ("Mod (top left)") position, "Time Left" text, and the text centred on the
+       bar. Downscroll never moves it. */
+
+    function new (){
+        super("timeBarMod", 10, {state:PlayState});
+    }
+
+    override function onStateChangeEnd(event)
+    {
+        super.onStateChangeEnd(event);
+
+        var state = PlayState.instance;
+
+        // The bar is only for Bumfuzzle charts: when the song does not use the
+        // mod's note style nothing is built, and anything left over from a
+        // previous song is torn down so it cannot show up on other songs.
+        if (state == null || !isModSong(state))
+        {
+            cleanupTimeBar();
+            return;
+        }
+
+        initTimebar();
+        setTimeBar();
+        showText();
+        showOverlay();
+        alignTimebar();
+        resetVariables();
+
+        // Only claim the bar when every piece actually exists.
+        if (timeBar != null && timeBarBG != null && timeText != null && timeBarOV != null)
+        {
+            barOwner = state;
+            barActive = true;
+        }
+
+        state.refresh();
+    }
+
+    override function onUpdate(event)
+    {
+        super.onUpdate(event);
+
+        // Nothing runs unless the bar belongs to the song being played right now.
+        if (!barActive) return;
+
+        if (PlayState.instance == null
+            || PlayState.instance != barOwner
+            || timeBar == null
+            || timeBarBG == null
+            || !timeBar.exists
+            || !timeBarBG.exists)
+        {
+            // The bar is gone (state changed, chart editor opened, ...): stop
+            // touching it, cleanupTimeBar() runs on the next state change.
+            barActive = false;
+            return;
+        }
+
+        if (FlxG.sound.music != null)
+        {
+            songPercentage = (Conductor.instance.songPosition / FlxG.sound.music.length);
+        }
+
+        if (timeBarBG != null)
+        {
+            timeBar.value = songPercentage;
+        }
+        if (timeText != null)
+        {
+            updateTimeText();
+        }
+
+        // A keyboard or controller switches the game to the desktop layout; the
+        // bar follows it instead of staying in the mobile corner.
+        var mobile:Bool = isMobileLayout();
+        if (!barMobileSet || mobile != barMobile)
+        {
+            barMobile = mobile;
+            barMobileSet = true;
+            alignTimebar();
+        }
+    }
+
+    function cleanupTimeBar():Void
+    {
+        barActive = false;
+        barOwner = null;
+
+        var state = PlayState.instance;
+        if (state != null)
+        {
+            if (timeBarBG != null) state.remove(timeBarBG, true);
+            if (timeBar != null) state.remove(timeBar, true);
+            if (timeBarOV != null) state.remove(timeBarOV, true);
+            if (timeText != null) state.remove(timeText, true);
+        }
+
+        if (timeBarBG != null && timeBarBG.exists) timeBarBG.destroy();
+        if (timeBar != null && timeBar.exists) timeBar.destroy();
+        if (timeBarOV != null && timeBarOV.exists) timeBarOV.destroy();
+        if (timeText != null && timeText.exists) timeText.destroy();
+
+        timeBarBG = null;
+        timeBar = null;
+        timeBarOV = null;
+        timeText = null;
+
+        songPercentage = 0;
+        barMobileSet = false;
+    }
+
+    // ------ Custom Functions
+
+    /** `PlayState.noteStyle` is private in this engine build. */
+    function isModSong(state:PlayState):Bool
+    {
+        var chart:Dynamic = null;
+        try { chart = state.currentChart; } catch (e:Dynamic) {}
+        if (chart == null) return false;
+
+        var styleId:Dynamic = null;
+        try { styleId = chart.noteStyle; } catch (e:Dynamic) {}
+        return styleId == "bumfuzzle";
+    }
+
+    function initTimebar()
+    {
+        // Fixed to the wide bar graphic (no "On"/"Wide" choice any more).
+        timeBarBG = new FlxSprite();
+        timeBarBG.loadGraphic(Paths.image("widetimebar"));
+        timeBarBG.camera = PlayState.instance.camHUD;
+        timeBarBG.zIndex = 1001;
+
+        timeBar = new FlxBar(1, 0, FlxBarFillDirection.LEFT_TO_RIGHT, timeBarBG.width - 8, timeBarBG.height - 8, this, "songPercentage", 0, 1);
+        timeBar.createFilledBar(timeBarEmptyColour, timeBarFillColour);
+        timeBar.camera = PlayState.instance.camHUD;
+        timeBar.zIndex = 1002;
+
+        PlayState.instance.add(timeBarBG);
+        PlayState.instance.add(timeBar);
+    }
+
+    function setTimeBar()
+    {
+        // Fixed to the mod's original top-left position.
+        modPosition();
+    }
+
+    /** `Preferences.controlsScheme` only exists on mobile builds. */
+    function isMobileBuild():Bool
+    {
+        try { return Preferences.controlsScheme != null; }
+        catch (e:Dynamic) { return false; }
+    }
+
+    // The mobile controls handler is resolved once instead of on every frame.
+    var controlsHandler:Class<Dynamic> = null;
+    var controlsResolved:Bool = false;
+
+    /** Whether a keyboard or controller is driving the game. */
+    function hasExternalInput():Bool
+    {
+        var external:Bool = false;
+        try { external = FlxG.gamepads.numActiveGamepads > 0; } catch (e:Dynamic) {}
+
+        if (!controlsResolved)
+        {
+            controlsResolved = true;
+            try { controlsHandler = Type.resolveClass("funkin.mobile.input.ControlsHandler"); }
+            catch (e:Dynamic) {}
+        }
+
+        if (controlsHandler != null)
+        {
+            try
+            {
+                var value:Dynamic = Reflect.field(controlsHandler, "hasExternalInputDevice");
+                if (value == null) value = Reflect.getProperty(controlsHandler, "hasExternalInputDevice");
+                if (value != null) external = external || value;
+            }
+            catch (e:Dynamic) {}
+        }
+
+        return external;
+    }
+
+    /** Mobile placement only while the game is laid out the mobile way. */
+    function isMobileLayout():Bool
+    {
+        if (!isMobileBuild()) return false;
+        if (hasExternalInput()) return false;
+        return true;
+    }
+
+    // Where the original mod puts its time bar: top-left corner on desktop,
+    // bottom-left corner on mobile.
+    function modPosition()
+    {
+        if (isMobileLayout())
+        {
+            // Mobile: bottom-left corner, above the bottom screen edge.
+            timeBarBG.setPosition(10, FlxG.height - timeBarBG.height - 10);
+        }
+        else
+        {
+            // Downscroll never moves the bar: it stays in the top-left corner.
+            timeBarBG.setPosition(10, 19);
+        }
+
+        timeBar.setPosition(timeBarBG.x + 4, timeBarBG.y + 4);
+    }
+
+    function showText()
+    {
+        timeText = new FlxText();
+        timeText.text = "0:00";
+
+        timeText.setFormat(Paths.font("MS_PAIN.ttf"), 32, timeTextColour, "center", FlxTextBorderStyle.OUTLINE, timeTextOutlineColour);
+        timeText.borderSize = 2;
+        timeText.setPosition(timeBarBG.x + (timeBarBG.width / 2) - (timeText.width / 2), timeBarBG.y + (timeBarBG.height / 2) - (timeText.height / 2));
+        timeText.camera = PlayState.instance.camHUD;
+        timeText.zIndex = 1005;
+
+        PlayState.instance.add(timeText);
+
+    }
+
+    // The mod's customHud.lua pins the time TEXT at y = 19 and leaves the bar
+    // behind it. Centring the text on a bar placed at y = 19 instead pushed
+    // the digits past the bar's top edge, which is what made the time bar sit
+    // lower in the original mod than here.
+    function alignTimebar()
+    {
+        if (timeBarBG == null || timeText == null) return;
+
+        if (isMobileLayout())
+        {
+            // Mobile: the bar is pinned to the bottom-left corner and the text
+            // is centred on it.
+            timeBarBG.setPosition(10, FlxG.height - timeBarBG.height - 10);
+            timeText.y = timeBarBG.y + (timeBarBG.height / 2) - (timeText.height / 2);
+        }
+        else
+        {
+            timeText.y = 19;
+            timeBarBG.y = timeText.y + (timeText.height / 2) - (timeBarBG.height / 2);
+        }
+
+        timeBar.setPosition(timeBarBG.x + 4, timeBarBG.y + 4);
+        if (timeBarOV != null) timeBarOV.setPosition(timeBarBG.x, timeBarBG.y);
+    }
+
+    function showOverlay()
+    {
+        timeBarOV = new FlxSprite();
+        timeBarOV.loadGraphic(Paths.image("TimebarOV"));
+        timeBarOV.setPosition(timeBarBG.x, timeBarBG.y);
+        timeBarOV.camera = PlayState.instance.camHUD;
+        timeBarOV.zIndex = 1004;
+
+        PlayState.instance.add(timeBarOV);
+    }
+
+    function updateTimeText()
+    {
+        // Fixed to "Time Left".
+        if (FlxG.sound.music != null)
+        {
+            // Rebuild the string only when the displayed second changes: making
+            // a fresh string and re-laying out the text every frame is wasted
+            // work, the digits only differ once a second.
+            var left:Int = Math.floor((FlxG.sound.music.length - FlxG.sound.music.time) / 1000);
+            if (left != lastShownSecond)
+            {
+                lastShownSecond = left;
+                timeText.text = "" + FlxStringUtil.formatTime(left, false);
+            }
+        }
+
+        // The text is always centred on the bar.
+        var textX:Float = timeBarBG.x + (timeBarBG.width / 2) - (timeText.width / 2);
+        var textY:Float = timeBarBG.y + (timeBarBG.height / 2) - (timeText.height / 2);
+        if (textX != timeText.x || textY != timeText.y)
+        {
+            timeText.setPosition(textX, textY);
+        }
+    }
+
+    function resetVariables()
+    {
+        if (timeBar != null)
+        {
+            timeBar.value = 0;
+        }
+        songPercentage = 0;
+        lastShownSecond = -2147483647;
+    }
+}

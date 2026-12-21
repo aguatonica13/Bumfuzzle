@@ -1,0 +1,41 @@
+{
+ "version": "2.2.4",
+ "songName": "Dogsong",
+ "artist": "Critterpedia",
+ "charter": "SomeoneC00l",
+ "offsets": { },
+ "playData": {
+  "difficulties": [
+   "normal"
+  ],
+  "characters": {
+   "player": "boyboy",
+   "opponent": "critter",
+   "opponentVocals": [
+    "critter"
+   ],
+   "playerVocals": [
+    "boyboy"
+   ]
+  },
+  "stage": "busstop",
+  "noteStyle": "bumfuzzle",
+  "ratings": {
+   "easy": 0,
+   "normal": 7,
+   "hard": 7
+  },
+  "album": "crit",
+  "previewStart": 0.131944444444445,
+  "previewEnd": 0.267361111111111
+ },
+ "generatedBy": "Friday Night Funkin' - v0.8.6",
+ "timeChanges": [
+  {
+   "t": 0,
+   "b": 0,
+   "bpm": 150,
+   "bt": [4, 4, 4, 4]
+  }
+ ]
+}

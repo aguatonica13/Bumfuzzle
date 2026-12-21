@@ -1,0 +1,15 @@
+import funkin.play.song.Song;
+import funkin.save.Save;
+
+class BumfuzzleSong extends Song
+{
+  public function new()
+  {
+    super('bumfuzzle');
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    return !Save.instance.hasBeatenSong(this.id, null, this.variation);
+  }
+}

@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="blabberdead.png">
+	<!-- Created with Adobe Animate version 22.0.2.168 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="death0000" x="10" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0001" x="2016" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0002" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0003" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0004" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0005" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0006" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0007" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0008" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0009" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0010" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0011" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0012" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0013" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0014" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0015" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0016" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0017" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0018" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0019" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0020" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0021" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0022" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0023" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0024" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0025" x="6028" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0026" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0027" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0028" x="4022" y="10" width="1996" height="1720"/>
+	<SubTexture name="death0029" x="10" y="1740" width="1996" height="1720"/>
+	<SubTexture name="death0030" x="2016" y="1740" width="1996" height="1720"/>
+	<SubTexture name="death0031" x="4022" y="1740" width="1996" height="1720"/>
+	<SubTexture name="death0032" x="6028" y="1740" width="1996" height="1720"/>
+	<SubTexture name="death0033" x="10" y="3470" width="1996" height="1720"/>
+	<SubTexture name="death0034" x="2016" y="3470" width="1996" height="1720"/>
+	<SubTexture name="death0035" x="4022" y="3470" width="1996" height="1720"/>
+	<SubTexture name="death0036" x="6028" y="3470" width="1996" height="1720"/>
+	<SubTexture name="death0037" x="10" y="5200" width="1996" height="1720"/>
+	<SubTexture name="death0038" x="2016" y="5200" width="1996" height="1720"/>
+	<SubTexture name="death0039" x="4022" y="5200" width="1996" height="1720"/>
+        <SubTexture name="loop0000" x="4022" y="5200" width="1996" height="1720"/>
+        <SubTexture name="conf0000" x="4022" y="5200" width="1996" height="1720"/>
+</TextureAtlas>

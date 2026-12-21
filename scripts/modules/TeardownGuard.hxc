@@ -1,0 +1,295 @@
+import Reflect;
+import flixel.group.FlxTypedSpriteGroup;
+import funkin.Conductor;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+
+/**
+ * Safety net for the song's vocal tracks.
+ *
+ * V-Slice keeps every `FunkinSound` in one global pool. When a state (or the
+ * pause substate) starts its outro it runs `FunkinSound.stopAllAudio()` /
+ * destroys the sounds it paused, and that can hit the vocal tracks the play
+ * state has just loaded - for example when the game window loses focus while the
+ * song is starting, which pauses the game. A destroyed sound removes itself from
+ * its group without splicing, so the vocal group is left with a null hole, and
+ * `FlxTypedGroup.getFirstAlive()` walks that array without a null check: the
+ * engine then dies in `PlayState.beatHit()` (`vocals.playing`) with a Null
+ * Object Reference.
+ *
+ * This module runs on every frame, step and beat:
+ *  - healthy vocal tracks are flagged persistent and detached from the global
+ *    sound list (the same thing the engine does to the instrumental), so the
+ *    state/pause cleanup cannot destroy them;
+ *  - if a group was already wiped, it is unhooked so the engine's null checks
+ *    take the safe path, and the tracks are rebuilt from the current chart once
+ *    the asset libraries have settled.
+ *
+ * Nothing else about the song is touched, so a normal playthrough is unaffected.
+ */
+class TeardownGuard extends Module
+{
+  var conductorHooked:Bool = false;
+  var pendingRebuild:Float = 0;
+  var hooked:Bool = false;
+
+  // The module is called from preUpdate, its own update and the conductor, all
+  // in the same frame, and the full check is reflection-heavy. It therefore
+  // runs at most once per frame, and only every few frames from the frame path.
+  var frame:Int = 0;
+  var lastGuardFrame:Int = -1;
+
+  function new()
+  {
+    super("TeardownGuard", 10);
+  }
+
+  override function onStateChangeBegin(event)
+  {
+    hookConductor();
+  }
+
+  override function onSongStart(event)
+  {
+    guard();
+  }
+
+  override function onBeatHit(event)
+  {
+    guard();
+  }
+
+  override function onStepHit(event)
+  {
+    guard();
+  }
+
+  override function onUpdate(event)
+  {
+    frame++;
+
+    if (!hooked)
+    {
+      hooked = true;
+      hookConductor();
+      try
+      {
+        var self:Dynamic = this;
+        FlxG.signals.preUpdate.add(function() { self.tickGuard(); });
+      }
+      catch (e:Dynamic) {}
+    }
+    tickGuard();
+  }
+
+  /**
+   * The frame path of the guard.
+   *
+   * The guard only protects against teardown that happens on state or pause
+   * changes, so checking every sixth frame is still far quicker than any of
+   * those windows while costing a fraction of the reflection work on low-end
+   * devices. Song start and the beat/step hooks still guard on every event.
+   */
+  function tickGuard():Void
+  {
+    if (frame == lastGuardFrame) return;
+    lastGuardFrame = frame;
+
+    if (frame > 0 && frame % 6 != 0) return;
+
+    guard();
+  }
+
+  /** Registered before the state's own step/beat handlers. */
+  function hookConductor():Void
+  {
+    if (conductorHooked) return;
+    conductorHooked = true;
+    try
+    {
+      var self:Dynamic = this;
+      Conductor.instance.onBeatHit.add(function() { self.guard(); });
+      Conductor.instance.onStepHit.add(function() { self.guard(); });
+    }
+    catch (e:Dynamic)
+    {
+      conductorHooked = false;
+    }
+  }
+
+  /** Reads a field, falling back to the property getter (`Reflect.field` skips getters). */
+  static function readField(obj:Dynamic, name:String):Dynamic
+  {
+    if (obj == null) return null;
+    var value:Dynamic = null;
+    try { value = Reflect.field(obj, name); } catch (e:Dynamic) {}
+    if (value != null) return value;
+    try { value = Reflect.getProperty(obj, name); } catch (e:Dynamic) {}
+    return value;
+  }
+
+  function guard():Void
+  {
+    // A guard failure must never escape into Flixel's update loop.
+    try
+    {
+      guardInner();
+    }
+    catch (e:Dynamic) {}
+  }
+
+  function guardInner():Void
+  {
+    var st:Dynamic = FlxG.state;
+    if (st == null) return;
+
+    var pos:Float = -1;
+    try { pos = Conductor.instance.songPosition; } catch (e:Dynamic) {}
+
+    // Finish a pending rebuild once the asset libraries are done switching.
+    if (pendingRebuild != 0 && pos >= pendingRebuild)
+    {
+      pendingRebuild = 0;
+      rebuild(st, pos);
+      return;
+    }
+
+    guardStrumlines(st);
+
+    var vocals:Dynamic = readField(st, "vocals");
+    if (vocals == null && PlayState.instance != null) vocals = readField(PlayState.instance, "vocals");
+    if (vocals == null) return;
+
+    var members:Dynamic = readField(vocals, "members");
+
+    var total:Int = 0;
+    var holes:Int = 0;
+    if (members != null)
+    {
+      for (member in members)
+      {
+        total++;
+        if (member == null)
+        {
+          holes++;
+        }
+        else
+        {
+          protect(member);
+        }
+      }
+    }
+
+    if (total > 0 && holes == 0)
+    {
+      return;
+    }
+
+    // Unhook the damaged group so the engine's null checks take the safe path,
+    // then rebuild right away so the vocals stay in sync with the instrumental.
+    try { Reflect.setField(st, "vocals", null); } catch (e:Dynamic) {}
+    if (pendingRebuild == 0) rebuild(st, pos);
+  }
+
+  /**
+   * `Strumline.onBeatHit()` dereferences `notes.members` and `holdNotes.members`,
+   * and a destroyed group reports `members == null`. The engine tears the
+   * strumlines down at the same moment the conductor keeps firing beats (song
+   * end, retry, state change), which crashes in `PlayState.beatHit()`. Hand the
+   * dead groups an empty replacement so the beat handler stays safe.
+   */
+  static function guardStrumlines(st:Dynamic):Void
+  {
+    try
+    {
+      guardStrumline(readField(st, "playerStrumline"));
+      guardStrumline(readField(st, "opponentStrumline"));
+    }
+    catch (e:Dynamic) {}
+  }
+
+  static function guardStrumline(sl:Dynamic):Void
+  {
+    if (sl == null) return;
+
+    var notes:Dynamic = readField(sl, "notes");
+    if (notes != null && readField(notes, "members") == null)
+    {
+      try { Reflect.setField(sl, "notes", new FlxTypedSpriteGroup()); } catch (e:Dynamic) {}
+    }
+
+    var holds:Dynamic = readField(sl, "holdNotes");
+    if (holds != null && readField(holds, "members") == null)
+    {
+      try { Reflect.setField(sl, "holdNotes", new FlxTypedSpriteGroup()); } catch (e:Dynamic) {}
+    }
+  }
+
+  /** Keeps a vocal track alive across state switches and pause menus. */
+  static function protect(sound:Dynamic):Void
+  {
+    try { Reflect.setField(sound, "persist", true); } catch (e:Dynamic) {}
+
+    var list:Dynamic = null;
+    try { list = FlxG.sound.list; } catch (e:Dynamic) { return; }
+    if (list == null) return;
+
+    var listed:Bool = false;
+    try { listed = list.contains(sound); } catch (e:Dynamic) { return; }
+    if (!listed) return;
+
+    try { list.remove(sound); } catch (e:Dynamic) {}
+  }
+
+  function rebuild(st:Dynamic, pos:Float):Void
+  {
+    var rebuilt:Dynamic = null;
+    try
+    {
+      var chart:Dynamic = readField(st, "currentChart");
+      var inst:Dynamic = readField(st, "currentInstrumental");
+      if (chart != null) rebuilt = chart.buildVocals(inst);
+    }
+    catch (e:Dynamic) {}
+
+    if (rebuilt == null) return;
+
+    var members:Dynamic = readField(rebuilt, "members");
+    var count:Int = 0;
+    if (members != null)
+    {
+      for (member in members)
+      {
+        if (member != null)
+        {
+          count++;
+          protect(member);
+        }
+      }
+    }
+
+    // Nothing to install yet; try again shortly instead of leaving an empty
+    // group behind (which the engine would keep re-reading).
+    if (count == 0)
+    {
+      pendingRebuild = Math.max(pos + 250, 250);
+      return;
+    }
+
+    try
+    {
+      Reflect.setField(st, "vocals", rebuilt);
+
+      if (pos >= 0)
+      {
+        // Do NOT add the group to the state: the state's own teardown is what
+        // destroys it. The tracks are already playing sounds, so they only need
+        // to be started and kept in sync.
+        rebuilt.time = pos;
+        rebuilt.volume = 1.0;
+        rebuilt.play();
+      }
+    }
+    catch (e:Dynamic) {}
+  }
+}

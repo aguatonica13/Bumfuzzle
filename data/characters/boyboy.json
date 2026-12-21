@@ -1,0 +1,224 @@
+{
+	"renderType": "sparrow",
+	"version": "1.0.1",
+	"offsets": [
+		0,
+		0
+	],
+	"danceEvery": 2,
+	"scale": 0.8,
+	"name": "BoyBoy",
+	"cameraOffsets": [
+		-293,
+		-116
+	],
+	"flipX": true,
+	"isPixel": false,
+	"singTime": 4,
+	"startingAnimation": "idle",
+	"healthIcon": {
+		"id": "boyboy",
+		"isPixel": false
+	},
+	"assetPath": "characters/boyboy",
+	"animations": [
+		{
+			"frameIndices": [],
+			"prefix": "Idle",
+			"offsets": [
+				-5,
+				0
+			],
+			"frameRate": 12,
+			"name": "idle",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Right",
+			"offsets": [
+				23,
+				2
+			],
+			"frameRate": 12,
+			"name": "singLEFT",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Down",
+			"offsets": [
+				5,
+				-42
+			],
+			"frameRate": 12,
+			"name": "singDOWN",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Up",
+			"offsets": [
+				-34,
+				31
+			],
+			"frameRate": 12,
+			"name": "singUP",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Left",
+			"offsets": [
+				-24,
+				0
+			],
+			"frameRate": 12,
+			"name": "singRIGHT",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Miss",
+			"offsets": [
+				-3,
+				56
+			],
+			"frameRate": 12,
+			"name": "singLEFTmiss",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Miss",
+			"offsets": [
+				-3,
+				56
+			],
+			"frameRate": 12,
+			"name": "singDOWNmiss",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Miss",
+			"offsets": [
+				-3,
+				56
+			],
+			"frameRate": 12,
+			"name": "singUPmiss",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "Miss",
+			"offsets": [
+				-3,
+				56
+			],
+			"frameRate": 12,
+			"name": "singRIGHTmiss",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "BF HEY",
+			"offsets": [
+				-3,
+				5
+			],
+			"frameRate": 24,
+			"name": "hey",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "BF hit",
+			"offsets": [
+				14,
+				18
+			],
+			"frameRate": 24,
+			"name": "hurt",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "BF idle shaking",
+			"offsets": [
+				-4,
+				0
+			],
+			"frameRate": 24,
+			"name": "scared",
+			"looped": true
+		},
+		{
+			"frameIndices": [],
+			"prefix": "boyfriend dodge",
+			"offsets": [
+				-10,
+				-16
+			],
+			"frameRate": 24,
+			"name": "dodge",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "boyfriend attack",
+			"offsets": [
+				294,
+				267
+			],
+			"frameRate": 24,
+			"name": "attack",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "bf pre attack",
+			"offsets": [
+				-40,
+				-40
+			],
+			"frameRate": 24,
+			"name": "pre-attack",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "BF dies",
+			"offsets": [
+				3,
+				-76
+			],
+			"frameRate": 24,
+			"name": "firstDeath",
+			"looped": false
+		},
+		{
+			"frameIndices": [],
+			"prefix": "BF Dead Loop",
+			"offsets": [
+				3,
+				-75
+			],
+			"frameRate": 24,
+			"name": "deathLoop",
+			"looped": true
+		},
+		{
+			"frameIndices": [],
+			"prefix": "BF Dead confirm",
+			"offsets": [
+				3,
+				-75
+			],
+			"frameRate": 24,
+			"name": "deathConfirm",
+			"looped": false
+		}
+	]
+}
